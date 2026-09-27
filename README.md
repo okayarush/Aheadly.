@@ -12,7 +12,7 @@
 ### *Always a step ahead in public health.*
 
 **Smart Satellite-Based Public Health Management System**  
-Built for **Solapur Municipal Corporation** · **SIH 2026**  
+Built for **BUILD FOR BILLIONS** ·
 by **Team Arva**
 
 [![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-aheadlybygoddamn.netlify.app-00d4aa?style=for-the-badge)](https://aheadlybygoddamn.netlify.app/)
