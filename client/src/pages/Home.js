@@ -1295,9 +1295,9 @@ export default function Home() {
             <ParticleCanvasContainer>
               <ParticleField />
             </ParticleCanvasContainer>
-            <HeroOverline>SAMVED 2026 | MIT-VPU | SMC</HeroOverline>
+            <HeroOverline>SIH 2026 | MIT-VPU | SMC</HeroOverline>
             <HeroWordmark>AHEADLY</HeroWordmark>
-            <HeroTeamSubtitle>BY TEAM GODDAMN.</HeroTeamSubtitle>
+            <HeroTeamSubtitle>TEAM ARVA</HeroTeamSubtitle>
             <HeroSubline>Urban Health Intelligence for Solapur</HeroSubline>
             <HeroStat>
               <TypewriterText text="847 disease signals processed in the last hour" delay={1500} />
@@ -1544,7 +1544,7 @@ export default function Home() {
         {/* SECTION 4.5 — PROBLEMS WE SOLVED */}
         <ProblemsSection ref={el => { sectionRefs.current[5] = el; }} data-no-internal-scroll="true">
           <ProblemsSectionHeader>
-            <ProblemsSmallLabel>SAMVED HACKATHON · PROBLEM STATEMENT</ProblemsSmallLabel>
+            <ProblemsSmallLabel>SIH 2026 · PROBLEM STATEMENT</ProblemsSmallLabel>
             <ProblemsTitle>Every problem.<br />A precise solution.</ProblemsTitle>
             <ProblemsSubtitle>Solapur Municipal Corporation identified 4 critical public health failures. Here's exactly how Aheadly addresses each one.</ProblemsSubtitle>
           </ProblemsSectionHeader>

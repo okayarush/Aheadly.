@@ -30,6 +30,9 @@ import {
 import PortalBanner from "../components/common/PortalBanner";
 import { SECTOR_HEALTH_PROFILES, plannerQueue } from "../services/plannerState";
 
+const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || "cb1_3hlv_1_982b84f1e84c5c6d42d8bd17";
+
+
 /* ===================== ICONS ===================== */
 
 const createIcon = (iconComponent, color) => {
@@ -1328,7 +1331,12 @@ const DigitalTwin = () => {
             style={{ height: "100%", width: "100%" }}
             ref={setMap}
           >
-            <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
+            <TileLayer
+              url={CARTO_KEY
+                ? `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`
+                : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
+              attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+            />
 
             {showNDVI && (
               <ImageOverlay

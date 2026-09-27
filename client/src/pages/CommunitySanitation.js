@@ -13,6 +13,8 @@ import CommunityLayout from "../components/layout/CommunityLayout";
 import CommunityHeader from "../components/common/CommunityHeader";
 
 const PORTAL_COLOR = '#00d4aa';
+const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || "cb1_3hlv_1_982b84f1e84c5c6d42d8bd17";
+
 
 /* ===================== STYLES ===================== */
 
@@ -320,7 +322,13 @@ const CommunitySanitation = () => {
                 <FiMapPin color="#ff4444" /> Tap map to pin location
               </MapOverlayText>
               <MapContainer center={solapurCenter} zoom={13} style={{ height: "100%", width: "100%", background: "#0a0c10" }} zoomControl={false}>
-                  <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+                  <TileLayer
+                    url={CARTO_KEY
+                      ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`
+                      : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"}
+                    attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+                    maxZoom={16}
+                  />
                   {cityBoundary && <GeoJSON data={cityBoundary} style={{ color: "#94a3b8", weight: 2, fill: false }} />}
                   {wards && <GeoJSON data={wards} style={getWardStyle} />}
                   <LocationMarker

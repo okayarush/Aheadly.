@@ -22,6 +22,9 @@ import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import PortalBanner from "../components/common/PortalBanner";
 
+const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || "cb1_3hlv_1_982b84f1e84c5c6d42d8bd17";
+
+
 
 // Services & Data
 import SolapurBoundary from "../components/SolapurBoundary";
@@ -957,8 +960,11 @@ const InterventionPlanner = () => {
             >
               <MapController />
               <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; CARTO'
+                url={CARTO_KEY
+                  ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`
+                  : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"}
+                attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+                maxZoom={16}
               />
               <SolapurBoundary showGlow={true} />
               <SolapurWards

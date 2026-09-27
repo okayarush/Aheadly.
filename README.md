@@ -12,8 +12,8 @@
 ### *Always a step ahead in public health.*
 
 **Smart Satellite-Based Public Health Management System**  
-Built for **Solapur Municipal Corporation** · **SAMVED 2026**  
-by **Team Goddamn**
+Built for **Solapur Municipal Corporation** · **SIH 2026**  
+by **Team Arva**
 
 [![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-aheadlybygoddamn.netlify.app-00d4aa?style=for-the-badge)](https://aheadlybygoddamn.netlify.app/)
 ![React](https://img.shields.io/badge/React-18+-61DAFB?style=for-the-badge&logo=react)
@@ -1078,7 +1078,7 @@ npm run build
 
 <div align="center">
 
-**Built with 🔥 by Team Goddamn for SAMVED 2026**
+**Built with 🔥 by Team Arva for SIH 2026**
 
 *Solapur Municipal Corporation · Smart Public Health Management System*
 

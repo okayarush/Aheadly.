@@ -297,7 +297,7 @@ export default function ProblemStatement() {
       <FontImport />
       <PageWrap>
         <PageHeader>
-          <Eyebrow>Samved Hackathon · Problem Statement</Eyebrow>
+          <Eyebrow>SIH 2026 · Problem Statement</Eyebrow>
           <PageTitle>Every problem.<br />A precise solution.</PageTitle>
           <PageSubtitle>
             Solapur Municipal Corporation identified 4 critical public health failures.

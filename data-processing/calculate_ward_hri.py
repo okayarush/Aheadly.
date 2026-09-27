@@ -22,7 +22,7 @@ def calculate_hri(rainfall, humidity, temp, sanitation_stress):
     # Final Composite Health Risk Index (HRI) [cite: 21, 147]
     hri_score = rainfall_weight + humidity_weight + temp_weight + sanitation_weight
     
-    # Categorization based on SAMVED specs [cite: 22, 137]
+    # Categorization based on SIH 2026 specs [cite: 22, 137]
     if hri_score > 66:
         category, risk_level, color = "High Risk", "HIGH", "#ef4444"
         action = "Immediate deployment of mobile clinics and health workers [cite: 72, 73]"
