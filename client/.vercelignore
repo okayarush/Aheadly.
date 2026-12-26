@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+build
+build_log.txt
+node_modules
+.impeccable

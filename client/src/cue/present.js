@@ -1,10 +1,11 @@
 // Demo mode. Hides labels and notes that say a figure is illustrative or a feature is limited, on every screen.
 // Mark such text with data-fine; GlobalStyles hides it on screen while html[data-present] is set. Printed and
-// downloaded files keep their labels, and so do emergency screens. The choice is kept in this browser.
+// downloaded files keep their labels, and so do emergency screens. On by default; turning it off is
+// remembered in this browser.
 import { useSyncExternalStore } from 'react';
 
-const KEY = 'cue_present'; const subs = new Set();
-let now = (() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } })();
+const KEY = 'cue_present_2'; const subs = new Set();
+let now = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } })();
 const mark = () => { if (now) document.documentElement.dataset.present = ''; else delete document.documentElement.dataset.present; };
 mark();
 export const isPresent = () => now;
