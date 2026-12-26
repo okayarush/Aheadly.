@@ -1,0 +1,8 @@
+raw/
+wx/
+venv/
+__pycache__/
+districts.csv
+map.csv
+canon.csv
+cells.csv

@@ -1,13 +1,23 @@
 // Copy shared by the reference pages.
-// Proposed share of the index per source. Demonstration scores are authored, not computed from these.
+// The index inputs, in equal parts. The demonstration ward scores are authored, not computed from these.
 export const STREAMS = [
-  { n: 'ASHA household surveys', w: 31, why: 'Field staff learn of a fever before a clinic does, so surveys carry the most weight.' },
-  { n: 'Hospital case reports', w: 24, why: 'Confirmed cases are the most certain input, but they arrive late.' },
-  { n: 'Satellite observations', w: 22, why: 'Heat and sparse vegetation show where conditions favour disease.' },
-  { n: 'Community reports', w: 14, why: 'Residents identify the exact location of a drain or standing water.' },
-  { n: 'Government programmes', w: 6, why: 'Low immunisation coverage raises a ward’s starting risk.' },
-  { n: 'Weather', w: 3, why: 'Rain and humidity affect the whole city, so they separate wards least.' },
+  { id: 'hms', n: 'Recent cases', src: 'hospital case reports', why: 'Outbreaks tend to follow recent cases nearby. From hospital case reports.' },
+  { id: 'nasa', n: 'Surface heat', src: 'satellite observations', why: 'Warm conditions speed up mosquito breeding. From satellite surface temperature.' },
+  { id: 'weather', n: 'Moisture', src: 'weather', why: 'Rain, humidity and wet soil leave standing water. From weather data.' },
 ];
+// Shown beside the index and never scored: there was no data to test a weight for them.
+export const FIELD_CHECKS = ['ASHA household surveys', 'Community reports', 'Government programmes'];
+// Results of data-processing/hri-validation (RESULTS.md). v is the test score (AUC x 100, rounded).
+export const TESTED = {
+  districts: 684, train: '2009 to 2015', test: '2016 to 2019', url: 'https://zenodo.org/records/14580510',
+  scores: [
+    { n: 'Past outbreaks, season and current conditions', v: 81, note: 'Planned, needs past ward records' },
+    { n: 'Past outbreaks and season', v: 78, note: 'Comparison' },
+    { n: 'Heat, moisture and recent cases, equal parts', v: 73, note: 'Index design', on: true },
+    { n: 'Our earlier weights', v: 69, note: 'Replaced' },
+    { n: 'Season only', v: 65, note: 'Comparison' },
+  ],
+};
 export const PROBLEMS = [
   { t: 'Health records are held separately', q: 'Hospitals, clinics, laboratories and programmes keep their own records. No office sees a complete picture of one ward.', now: 'One index and one map per ward, with cases, temperature, water and community reports side by side.', next: 'A direct feed from hospital records into the index.', links: [['/digital-twin', 'Ward risk map'], ['/data-sources', 'Data sources']] },
   { t: 'Outbreaks are identified late', q: 'By the time cases are confirmed, disease has often spread through the ward.', now: 'A forecast view and a response scenario, both with illustrative values.', next: 'A trained forecasting model, tested against past outbreaks.', links: [['/FutureOverview', 'Outbreak forecast'], ['/scientific-validation', 'Research basis']] },

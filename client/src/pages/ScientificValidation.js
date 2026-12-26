@@ -4,6 +4,7 @@ import { FiArrowUpRight } from 'react-icons/fi';
 import { TbBuildingHospital, TbRipple, TbSunHigh, TbUsers } from 'react-icons/tb';
 import { T } from '../cue/theme';
 import { Mosquito } from '../cue/glass/icons';
+import Evidence from '../cue/Evidence';
 import { Lead, PageHead, Panel, Rows, Section, Split } from '../cue/Page';
 
 const EVIDENCE = [
@@ -24,10 +25,11 @@ const Study = styled.a`display: flex; flex-direction: column; padding: 20px; bor
 
 const ScientificValidation = () => (
   <>
-    <PageHead><h1>Research basis</h1><p>Published studies on environmental conditions and dengue that informed the design of the Health Risk Index.</p></PageHead>
+    <PageHead><h1>Research basis</h1><p>Our test of the Health Risk Index method, and the published studies behind its design.</p></PageHead>
     <Section><Panel><header><h2>How an outbreak develops</h2><span data-fine style={{ fontSize: 14, color: T.grey }}>The dashed stage is not measured by CUE.</span></header><div className="in" style={{ paddingTop: 20 }}><Chain>{CHAIN.map(([a, b], i) => { const I = ICONS[i]; return <li key={a} className={i === 2 ? 'gap' : ''}><span className="i"><I size={29} aria-hidden="true" /></span><b>{a}</b><p>{b}</p><div className="by" data-fine={i === 2 ? '' : undefined}>{i === 2 ? 'Not measured by CUE' : `CUE input: ${BY[i].toLowerCase().replace('asha', 'ASHA')}`}</div></li>; })}</Chain></div></Panel></Section>
+    <Section><Evidence /></Section>
     <Section><h2>Studies</h2><Lead style={{ marginBottom: 14 }}>Findings are summarised by the project team. Each card opens the source in a new tab.</Lead><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12 }}>{EVIDENCE.map((e) => <Study key={e.t} href={e.u} target="_blank" rel="noopener noreferrer"><b>{e.t}</b><p>{e.f} {e.m}</p><span className="s"><span>{e.s}<span className="sr-only"> (opens in a new tab)</span></span><FiArrowUpRight size={17} aria-hidden="true" /></span></Study>)}</div></Section>
-    <Section data-fine><Split><h2>Limitations</h2><Rows><li><p style={{ color: 'inherit' }}>These studies cover other places and methods. CUE has not measured its own lead time or accuracy in Solapur.</p></li><li><p style={{ color: 'inherit' }}>That requires past case records for each ward and at least one season of field testing.</p></li></Rows></Split></Section>
+    <Section data-fine><Split><h2>Limitations</h2><Rows><li><p style={{ color: 'inherit' }}>These studies cover other places and methods. Our own test covers districts. CUE has not measured its lead time or accuracy in Solapur.</p></li><li><p style={{ color: 'inherit' }}>That requires past case records for each ward and at least one season of field testing.</p></li></Rows></Split></Section>
   </>
 );
 

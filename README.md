@@ -172,43 +172,47 @@ When a citizen submits a sanitation report → `wardData[sector].communityReport
 
 ## 5. The Health Rate Index (HRI)
 
-HRI is Aheadly's original, explainable composite health risk score — scored out of 12, calculated per ward, updated as data changes.
-
-### Signal Breakdown
-
-| Signal | Max Points | Data Source | Weight in Formula |
-|--------|-----------|-------------|-------------------|
-| Heat Exposure | 2.0 | Landsat 8/MODIS LST. Solapur summer range: 35–42°C | 22% |
-| Water Stagnation | 2.0 | MNDWI + terrain/drainage analysis | 19% |
-| Vector Density | 2.0 | Stagnation + temperature + vegetation combination | 18% |
-| Disease Burden | 2.0 | Hospital case reports, weighted by trend direction | 24% |
-| Sanitation Stress | 2.0 | Citizen-reported garbage, open drains, stagnant water (aggregated) | 14% |
-| Govt. Program Coverage | 2.0 | NRHM/ABDM vaccination and program data | 3% |
+HRI scores each ward from 0 to 100. The method has been tested on 684 Indian districts. The ward scores in the app are demonstration values and are not calculated from this formula yet.
 
 ### The Formula
 
 ```
-HRI(w) = Σ(wᵢ × Sᵢ(w)) × seasonalMultiplier(w)
-
-Where:
-  w = ward
-  wᵢ = signal weight
-  Sᵢ = normalized score [0–100] for each signal
-
-seasonalMultiplier:
-  Jun–Oct (Monsoon):  1.4 × (dengue, malaria, leptospirosis amplified)
-  Apr–Jun (Summer):   1.3 × (heat stress, gastroenteritis amplified)
-  Nov–Feb (Winter):   1.1 × (respiratory disease amplified)
-  Mar (Transition):   1.0 × (baseline)
+HRI = (recent cases + surface heat + moisture) / 3
 ```
+
+| Input | Part | Source |
+|-------|------|--------|
+| Recent cases | 1/3 | Hospital case reports |
+| Surface heat | 1/3 | Satellite surface temperature |
+| Moisture | 1/3 | Rain, humidity and soil wetness |
+
+Each input is scaled from 0 to 100. ASHA surveys, community reports and government programme data are field checks shown beside the index. They are not scored, because there was no data to test a weight for them.
+
+### Tested on 684 Indian Districts
+
+The test asked which districts would report a dengue outbreak within 4 weeks. It learned from 2009-2015 and was scored on 2016-2019. 0.5 is guessing and 1.0 is perfect.
+
+| Method | Score (AUC) |
+|--------|-------------|
+| Past outbreaks, season and current conditions (planned) | 0.809 |
+| Past outbreaks and season | 0.784 |
+| **Heat, moisture and recent cases, equal parts** | **0.732** |
+| Our earlier weights (replaced) | 0.690 |
+| Season only | 0.653 |
+
+**Limits:** districts and dengue only. Solapur's wards have not been tested. The equal split was chosen after seeing these results, so it needs a fresh test. Rules, results and scripts: [data-processing/hri-validation](data-processing/hri-validation/RESULTS.md).
+
+The older formulas in `server/src/services/hriEngine.js` and `data-processing/calculate_ward_hri.py` have not been updated to match.
 
 ### Severity Thresholds
 
-| Score | Severity | Response Protocol |
-|-------|----------|------------------|
-| 0–4.0 | 🟢 LOW | Standard monitoring, routine ASHA surveys |
-| 4.0–7.0 | 🟡 MODERATE | Increased surveillance frequency, pre-position resources |
-| 7.0–12.0 | 🔴 HIGH | Immediate intervention required, mandatory SMC escalation |
+| Score | Severity | Response |
+|-------|----------|----------|
+| 0-29 | Very low | Routine monitoring |
+| 30-44 | Low | Routine monitoring |
+| 45-64 | Moderate | Closer monitoring and preventive work |
+| 65-79 | High | Response needed |
+| 80-100 | Severe | Immediate response needed |
 
 ### The Convergence Count
 
