@@ -19,11 +19,13 @@ class GlobalErrorBoundary extends React.Component {
     render() {
         if (this.state.hasError) {
             return (
-                <div style={{ padding: '2rem', background: '#fff0f0', color: '#c00', fontFamily: 'monospace', height: '100vh', overflow: 'auto' }}>
-                    <h1>Application Crashed</h1>
-                    <h2 style={{ color: '#000' }}>{this.state.error && this.state.error.toString()}</h2>
-                    <details style={{ whiteSpace: 'pre-wrap', marginTop: '1rem' }}>
-                        <summary>Stack Trace</summary>
+                <div role="alert" style={{ padding: '18vh 28px 28px', background: '#FCF8F3', color: '#14110F', fontFamily: "Inter, system-ui, sans-serif", height: '100vh', overflow: 'auto' }}>
+                    <h1 style={{ fontSize: 'clamp(36px, 6vw, 80px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.95, margin: 0 }}>This page stopped working</h1>
+                    <p style={{ fontSize: 17, lineHeight: 1.5, margin: '18px 0 26px' }}>Reload to try again. Entries saved in this browser are kept.</p>
+                    <button type="button" onClick={() => window.location.reload()} style={{ background: '#FE9106', color: '#14110F', border: 0, minHeight: 48, padding: '12px 22px', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>Reload the page</button>
+                    <details style={{ whiteSpace: 'pre-wrap', marginTop: 32, fontSize: 14 }}>
+                        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Technical detail</summary>
+                        {this.state.error && this.state.error.toString()}
                         {this.state.errorInfo && this.state.errorInfo.componentStack}
                     </details>
                 </div>

@@ -1,323 +1,96 @@
-import React, { useState } from 'react';
-import styled, { keyframes } from 'styled-components';
-import { NavLink, useNavigate } from 'react-router-dom';
-import {
-  FiHome,
-  FiMap,
-  FiLayers,
-  FiTrendingUp,
-  FiFileText,
-  FiDatabase,
-  FiMenu,
-  FiX,
-  FiArrowRight,
-  FiZap,
-  FiTarget,
-  FiGlobe,
-  FiAward
-} from 'react-icons/fi';
+import React, { useEffect, useState } from 'react';
+import styled from 'styled-components';
+import { NavLink, Link, useLocation } from 'react-router-dom';
+import { FiMap, FiSliders, FiTrendingUp, FiFileText, FiDatabase, FiMenu, FiX, FiArrowUpRight, FiTarget, FiGlobe, FiCheckSquare, FiGitMerge, FiSearch, FiMessageSquare, FiVolume2, FiVolumeX } from 'react-icons/fi';
+import Logo, { MadeByArva } from '../../cue/Logo';
+import { C } from '../../cue/tokens';
+import { Micro, IconButton } from '../../cue/ui';
+import { openPalette } from '../../cue/CommandPalette';
+import { sound } from '../../cue/sound';
 
-const BREAKPOINT = '768px';
-
-const SidebarContainer = styled.aside`
-  width: 250px;
-  background: #0d0f14;
-  padding: 2.5rem 1rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  transition: transform 0.3s ease-in-out;
-  z-index: 1000;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-
-  &::-webkit-scrollbar { width: 4px; }
-  &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-
-  @media (max-width: ${BREAKPOINT}) {
-    position: fixed;
-    height: 100%;
-    transform: translateX(${props => (props.$isOpen ? '0' : '-100%')});
-    box-shadow: 10px 0 30px rgba(0,0,0,0.8);
+const BP = 1024;
+const Bar = styled.header`
+  display: none; align-items: center; gap: 4px; height: 60px; padding: 0 6px 0 16px; background: ${C.cream}; border-bottom: 1px solid ${C.line}; flex-shrink: 0;
+  & > a { margin-right: auto; }
+  @media (max-width: ${BP}px) { display: flex; }
+`;
+const Aside = styled.aside`
+  width: 236px; flex-shrink: 0; height: 100%; overflow-y: auto; background: ${C.cream}; border-right: 1px solid ${C.line}; display: flex; flex-direction: column; padding: 24px 0 18px;
+  @media (max-width: ${BP}px) {
+    position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); z-index: 5001; transition: transform 260ms cubic-bezier(.16,1,.3,1), visibility 0s ${(p) => (p.$open ? '0s' : '260ms')};
+    transform: translateX(${(p) => (p.$open ? 0 : '-100%')}); visibility: ${(p) => (p.$open ? 'visible' : 'hidden')};
   }
 `;
-
-const MenuToggleButton = styled.button`
-  display: none;
-  @media (max-width: ${BREAKPOINT}) {
-    display: block;
-    position: fixed;
-    top: 1rem;
-    left: 1rem;
-    z-index: 1001;
-    background: #00d4aa;
-    color: #000;
-    border: none;
-    padding: 0.5rem;
-    border-radius: 8px;
-    cursor: pointer;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-    transition: background 0.2s;
-  }
+const Scrim = styled.div`display: none; @media (max-width: ${BP}px) { display: ${(p) => (p.$open ? 'block' : 'none')}; position: fixed; inset: 0; background: rgba(20,17,15,.7); z-index: 5000; }`;
+const Item = styled(NavLink)`
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 20px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: ${C.ink}; text-decoration: none; transition: background 140ms;
+  svg { color: ${C.grey}; flex-shrink: 0; }
+  &:hover { background: ${C.cream2}; }
+  &.active { background: ${C.ink}; color: ${C.cream}; font-weight: 700; }
+  &.active svg { color: ${C.orange}; }
+  &.active::after { content: ''; position: absolute; right: 14px; width: 8px; height: 8px; background: ${C.orange}; }
+  &:focus-visible { outline-offset: -3px; }
 `;
-
-const Overlay = styled.div`
-  display: none;
-  @media (max-width: ${BREAKPOINT}) {
-    display: ${props => (props.$isOpen ? 'block' : 'none')};
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(4px);
-    z-index: 999;
-  }
+const Group = styled(Micro)`padding: 22px 20px 8px;`;
+const Portal = styled(Link)`display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 20px; font-size: 14px; font-weight: 600; text-decoration: none; svg { color: ${C.grey}; transition: transform 200ms; } &:hover { background: ${C.cream2}; } &:hover svg { transform: translate(2px,-2px); } &:focus-visible { outline-offset: -3px; }`;
+const Search = styled.button`
+  && { margin: 20px 16px 4px; min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid ${C.line}; color: ${C.grey}; font-size: 14px; font-weight: 600; text-align: left; }
+  &&:hover { border-color: ${C.ink}; color: ${C.ink}; }
+  kbd { margin-left: auto; font: 700 11px/1 inherit; font-family: inherit; }
 `;
+const Foot = styled.div`margin-top: auto; padding: 20px 8px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 6px; & > span { white-space: normal; line-height: 1.5; }`;
 
-const BrandRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 0.5rem 3rem;
-`;
+const NAV = [
+  ['Decide', [['/digital-twin', 'Ward map', FiMap], ['/intervention-planner', 'Action planner', FiSliders], ['/FutureOverview', 'Forecast and replay', FiTrendingUp], ['/policy-brief', 'Policy brief', FiFileText]]],
+  ['Understand', [['/dashboard', 'How it works', FiGitMerge], ['/problem-statement', 'The problem', FiTarget], ['/data-sources', 'Data sources', FiDatabase], ['/satellite-intelligence', 'Satellite layers', FiGlobe], ['/scientific-validation', 'Scientific basis', FiCheckSquare]]],
+];
+const isMac = typeof navigator !== 'undefined' && /Mac|iP/.test(navigator.platform || '');
 
-const BrandIcon = styled.div`
-  width: 24px; height: 24px;
-  background: #00d4aa;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #000;
-  font-weight: 900;
-`;
-
-const BrandName = styled.div`
-  font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: 2.5px;
-  color: white;
-`;
-
-const SidebarNav = styled.nav`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-const NavDivider = styled.div`
-  margin: 1.5rem 0.5rem 0.75rem;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: #64748b;
-`;
-
-const SidebarLink = styled(NavLink)`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.5rem 0.5rem 1rem;
-  color: #94a3b8;
-  text-decoration: none;
-  font-size: 0.85rem;
-  font-weight: 500;
-  transition: all 0.2s;
-  border-left: 2px solid transparent;
-
-  &:hover {
-    color: white;
-    background: rgba(255,255,255,0.02);
-  }
-
-  &.active {
-    background: rgba(0, 212, 170, 0.05);
-    color: #00d4aa;
-    border-left: 2px solid #00d4aa;
-    font-weight: 600;
-  }
-`;
-
-const ExternalPortalContainer = styled.div`
-  margin-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 0 0.5rem;
-`;
-
-const ExternalPortalLink = styled(NavLink)`
-  display: flex;
-  flex-direction: column;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgba(255,255,255,0.05);
-  border-radius: 8px;
-  background: rgba(255,255,255,0.02);
-  text-decoration: none;
-  transition: all 0.2s;
-  cursor: pointer;
-
-  &:hover {
-    border-color: rgba(255,255,255,0.15);
-    background: rgba(255,255,255,0.04);
-  }
-
-  .portal-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: white;
-    margin-bottom: 0.35rem;
-  }
-
-  .portal-desc {
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: #64748b;
-  }
-`;
-
-const CopilotPortalLink = styled.button`
-  display: flex;
-  flex-direction: column;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgba(0, 212, 170, 0.2);
-  border-radius: 8px;
-  background: rgba(0, 212, 170, 0.05);
-  text-decoration: none;
-  transition: all 0.2s;
-  cursor: pointer;
-  text-align: left;
-  width: 100%;
-
-  &:hover {
-    border-color: rgba(0, 212, 170, 0.4);
-    background: rgba(0, 212, 170, 0.1);
-  }
-
-  .portal-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #00d4aa;
-    margin-bottom: 0.35rem;
-  }
-
-  .portal-desc {
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: #64748b;
-  }
-`;
+export const SoundToggle = ({ ink }) => {
+  const [on, setOn] = useState(sound.enabled);
+  useEffect(() => sound.subscribe(setOn), []);
+  return <IconButton $ink={ink} onClick={() => sound.toggle()} aria-pressed={on} aria-label={on ? 'Turn sound off' : 'Turn sound on'} title={on ? 'Sound on' : 'Sound off'}>{on ? <FiVolume2 size={18} /> : <FiVolumeX size={18} />}</IconButton>;
+};
 
 const Sidebar = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const navigate = useNavigate();
-
-  const closeSidebar = () => {
-    if (window.innerWidth <= parseInt(BREAKPOINT)) setIsOpen(false);
-  };
-
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const k = (e) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [open]);
   return (
     <>
-      <MenuToggleButton
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label={isOpen ? 'Close sidebar' : 'Open sidebar'}
-      >
-        {isOpen ? <FiX size={20} /> : <FiMenu size={20} />}
-      </MenuToggleButton>
-
-      <Overlay $isOpen={isOpen} onClick={() => setIsOpen(false)} />
-
-      <SidebarContainer $isOpen={isOpen}>
-        <BrandRow>
-          <BrandIcon>A</BrandIcon>
-          <BrandName>AHEADLY</BrandName>
-        </BrandRow>
-
-        <SidebarNav>
-          <NavDivider>SMC COMMAND</NavDivider>
-
-          <SidebarLink to="/dashboard" end onClick={closeSidebar}>
-            <FiHome size={16} /> How It Works
-          </SidebarLink>
-          <SidebarLink to="/problem-statement" onClick={closeSidebar}>
-            <FiTarget size={16} /> Problem Statement
-          </SidebarLink>
-          <SidebarLink to="/digital-twin" onClick={closeSidebar}>
-            <FiMap size={16} /> Digital Twin
-          </SidebarLink>
-          <SidebarLink to="/intervention-planner" onClick={closeSidebar}>
-            <FiLayers size={16} /> Intervention Planner
-          </SidebarLink>
-          <SidebarLink to="/FutureOverview" onClick={closeSidebar}>
-            <FiTrendingUp size={16} /> Future Overview
-          </SidebarLink>
-          <SidebarLink to="/policy-brief" onClick={closeSidebar}>
-            <FiFileText size={16} /> Policy Brief
-          </SidebarLink>
-          <SidebarLink to="/data-sources" onClick={closeSidebar}>
-            <FiDatabase size={16} /> Data Sources
-          </SidebarLink>
-          <SidebarLink to="/satellite-intelligence" onClick={closeSidebar}>
-            <FiGlobe size={16} /> Satellite Intelligence
-          </SidebarLink>
-          <SidebarLink to="/scientific-validation" onClick={closeSidebar}>
-            <FiAward size={16} /> Scientific Validation
-          </SidebarLink>
-        </SidebarNav>
-
-        <ExternalPortalContainer>
-          <NavDivider style={{ margin: '1rem 0 0 0' }}>PORTALS</NavDivider>
-
-          <ExternalPortalLink to="/hospital" onClick={closeSidebar}>
-            <div className="portal-title">
-              <span>🏥 Hospital Connect</span>
-              <FiArrowRight size={14} color="#64748b" />
-            </div>
-            <div className="portal-desc">EXTERNAL PORTAL</div>
-          </ExternalPortalLink>
-
-          <ExternalPortalLink to="/community" onClick={closeSidebar}>
-            <div className="portal-title">
-              <span>👥 Community Portal</span>
-              <FiArrowRight size={14} color="#64748b" />
-            </div>
-            <div className="portal-desc">EXTERNAL PORTAL</div>
-          </ExternalPortalLink>
-
-          <ExternalPortalLink to="/asha-welcome" onClick={closeSidebar}>
-            <div className="portal-title">
-              <span>👩‍⚕️ ASHA Field</span>
-              <FiArrowRight size={14} color="#64748b" />
-            </div>
-            <div className="portal-desc">EXTERNAL PORTAL</div>
-          </ExternalPortalLink>
-
-          <CopilotPortalLink onClick={() => {
-            closeSidebar();
-            window.dispatchEvent(new CustomEvent('aheadly-open-copilot'));
-          }}>
-            <div className="portal-title">
-              <span>✦ AI Health Assistant</span>
-              <FiArrowRight size={14} color="#00d4aa" />
-            </div>
-            <div className="portal-desc">EXTERNAL PORTAL</div>
-          </CopilotPortalLink>
-        </ExternalPortalContainer>
-      </SidebarContainer>
+      <Bar>
+        <Link to="/" aria-label="CUE home"><Logo height={22} /></Link>
+        <IconButton onClick={openPalette} aria-label="Search wards and pages"><FiSearch size={20} /></IconButton>
+        <IconButton onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}><FiMenu size={22} /></IconButton>
+      </Bar>
+      <Scrim $open={open} onClick={() => setOpen(false)} />
+      <Aside $open={open} aria-label="Main navigation">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px 0 20px', minHeight: 32 }}>
+          <Link to="/" aria-label="CUE home"><Logo height={26} /></Link>
+          {open && <IconButton onClick={() => setOpen(false)} aria-label="Close menu"><FiX size={20} /></IconButton>}
+        </div>
+        <Search onClick={openPalette}><FiSearch size={16} aria-hidden="true" /> Search <kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd></Search>
+        <nav>
+          {NAV.map(([g, items]) => (
+            <React.Fragment key={g}>
+              <Group>{g}</Group>
+              {items.map(([to, label, Icon]) => <Item key={to} to={to} end><Icon size={17} aria-hidden="true" />{label}</Item>)}
+            </React.Fragment>
+          ))}
+          <Group>Portals</Group>
+          <Portal to="/hospital">Hospital <FiArrowUpRight size={15} /></Portal>
+          <Portal to="/community">Community <FiArrowUpRight size={15} /></Portal>
+          <Portal to="/asha-welcome">ASHA field <FiArrowUpRight size={15} /></Portal>
+          <Portal as="button" type="button" style={{ width: '100%', background: 'none' }} onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('aheadly-open-copilot')); }}>Ask the assistant <FiMessageSquare size={15} /></Portal>
+        </nav>
+        <Foot><MadeByArva /><SoundToggle /></Foot>
+      </Aside>
     </>
   );
 };
-
 export default Sidebar;

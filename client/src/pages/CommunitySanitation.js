@@ -2,202 +2,26 @@ import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import { MapContainer, TileLayer, GeoJSON, useMapEvents, Marker } from "react-leaflet";
 import L from "leaflet";
-import { FiTrash2, FiDroplet, FiAlertTriangle, FiAlertCircle, FiMapPin, FiCamera, FiArrowRight } from "react-icons/fi";
+import { FiArrowRight, FiCamera } from "react-icons/fi";
 import { toast } from "react-hot-toast";
-
 import { CommunitySanitationManager } from "../utils/CommunitySanitationManager";
 import { CommunityIntelligenceManager } from "../utils/CommunityIntelligenceManager";
 import { getSectorID } from "../utils/HospitalRegistry";
 import "leaflet/dist/leaflet.css";
 import CommunityLayout from "../components/layout/CommunityLayout";
-import CommunityHeader from "../components/common/CommunityHeader";
+import { C } from "../cue/tokens";
+import { PageHead } from "../cue/Page";
+import { Choice, Choices, Field, Select } from "../cue/Form";
+import { Button } from "../cue/ui";
+import { DARK_TILES, TILE_CREDIT } from "../cue/map/LeafletWardField";
+import { WARDS, wardNo } from "../cue/map/wardModel";
 
-const PORTAL_COLOR = '#00d4aa';
+const Grid = styled.div`display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); border-top: 1px solid ${C.line}; .map { position: relative; min-height: 620px; background: ${C.ink}; } .map .leaflet-container { position: absolute; inset: 0; background: ${C.ink}; } .tip { position: absolute; z-index: 500; left: 0; top: 0; background: ${C.orange}; color: ${C.ink}; font-size: 16px; font-weight: 800; padding: 13px 16px; pointer-events: none; } form { padding: 32px 28px 48px; min-width: 0; } @media (max-width: 1024px) { grid-template-columns: minmax(0, 1fr); .map { min-height: 380px; } } @media (max-width: 640px) { form { padding: 26px 16px 32px; } }`;
+const File = styled.label`position: relative; display: flex !important; align-items: center; gap: 12px; min-height: 60px; padding: 0 16px; border: 1.5px dashed ${C.ink}; cursor: pointer; font-size: 16px; font-weight: 700; margin: 0 !important; overflow: hidden; &:hover { background: ${C.cream2}; } &:has(input:focus-visible) { outline: 3px solid ${C.orange}; outline-offset: 2px; } input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }`;
+
 const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || "cb1_3hlv_1_982b84f1e84c5c6d42d8bd17";
-
-
-/* ===================== STYLES ===================== */
-
-const PageContainer = styled.div`
-  padding: 2rem 5%;
-  max-width: 1400px;
-  margin: 0 auto;
-  min-height: calc(100vh - 70px);
-  background-color: #0d0f14;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 20px 20px;
-  display: flex;
-  flex-direction: column;
-`;
-
-const ContentGrid = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  flex: 1;
-  
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-const MapSection = styled.div`
-  min-height: 500px;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.05);
-  box-shadow: 0 20px 40px rgba(0,0,0,0.5);
-`;
-
-const MapOverlayText = styled.div`
-  position: absolute;
-  top: 15px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  background: rgba(30, 33, 40, 0.8);
-  backdrop-filter: blur(8px);
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #e2e8f0;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid rgba(255,255,255,0.1);
-`;
-
-const FormSection = styled.div`
-  flex: 1;
-  background: rgba(30, 33, 40, 0.6);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.05);
-  border-radius: 16px;
-  padding: 2rem;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.5);
-`;
-
-const Title = styled.h2`
-  color: #ffffff;
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-`;
-
-const Subtitle = styled.p`
-  color: #94a3b8;
-  font-size: 0.95rem;
-  margin-bottom: 1.5rem;
-  line-height: 1.4;
-`;
-
-const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-`;
-
-const FormGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-`;
-
-const Label = styled.label`
-  font-weight: 800;
-  color: #cbd5e1;
-  font-size: 0.9rem;
-`;
-
-const Select = styled.select`
-  padding: 1rem;
-  border: 2px solid #1e2128;
-  border-radius: 12px;
-  font-size: 1rem;
-  background: #111318;
-  color: #e2e8f0;
-  font-weight: 600;
-  &:focus { outline: none; border-color: ${PORTAL_COLOR}; }
-`;
-
-const FileUploadBtn = styled.label`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 1rem;
-  background: #111318;
-  border: 2px dashed #475569;
-  border-radius: 12px;
-  color: #94a3b8;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-
-  &:hover {
-    border-color: ${PORTAL_COLOR};
-    color: ${PORTAL_COLOR};
-    background: rgba(0, 212, 170, 0.1);
-  }
-  
-  input {
-    display: none;
-  }
-`;
-
-const LocationBadge = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 1rem;
-  background: ${props => props.$active ? 'rgba(0, 212, 170, 0.1)' : '#111318'};
-  border: 2px solid ${props => props.$active ? PORTAL_COLOR : '#1e2128'};
-  border-radius: 12px;
-  color: ${props => props.$active ? '#ffffff' : '#94a3b8'};
-  font-weight: 700;
-`;
-
-const SubmitButton = styled.button`
-  background: ${PORTAL_COLOR};
-  color: white;
-  border: none;
-  padding: 1.2rem;
-  border-radius: 16px;
-  font-size: 1.1rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  box-shadow: 0 4px 15px rgba(58,175,169,0.3);
-  transition: transform 0.2s;
-
-  &:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(58,175,169,0.4); }
-`;
-
-/* ===================== MAP LOGIC ===================== */
-
-// Custom pin icon — avoids broken default Leaflet image paths in webpack
-const pinIcon = L.divIcon({
-  className: '',
-  html: `<div style="
-    width:22px;height:22px;
-    background:#ff4444;
-    border-radius:50% 50% 50% 0;
-    transform:rotate(-45deg);
-    border:3px solid #fff;
-    box-shadow:0 2px 8px rgba(0,0,0,0.6);
-  "></div>`,
-  iconSize: [22, 22],
-  iconAnchor: [11, 22],
-});
+const ISSUES = [["Uncollected Garbage", "Uncollected garbage"], ["Open Drain / Sewage", "Open drain or sewage"], ["Stagnant Water", "Standing water"], ["Overflowing Public Bin", "Overflowing bin"], ["Broken Public Toilet", "Broken public toilet"]];
+const pinIcon = L.divIcon({ className: "", html: `<div style="width:22px;height:22px;background:${C.orange};border:4px solid ${C.ink};outline:2px solid ${C.cream}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
 
 // Simple ray-casting point-in-polygon (GeoJSON coords are [lng, lat])
 function pointInRing(lng, lat, ring) {
@@ -225,15 +49,8 @@ function findWardName(lat, lng, wardsGeoJSON) {
 }
 
 function LocationMarker({ position, wards, onMapClick }) {
-  useMapEvents({
-    click(e) {
-      const { lat, lng } = e.latlng;
-      const wardName = findWardName(lat, lng, wards);
-      onMapClick(e.latlng, wardName);
-    },
-  });
-
-  return position === null ? null : <Marker position={position} icon={pinIcon} />;
+  useMapEvents({ click(e) { onMapClick(e.latlng, findWardName(e.latlng.lat, e.latlng.lng, wards)); } });
+  return position === null ? null : <Marker position={position} icon={pinIcon} keyboard={false} />;
 }
 
 const CommunitySanitation = () => {
@@ -259,12 +76,8 @@ const CommunitySanitation = () => {
     }, []);
 
     const getWardStyle = (feature) => {
-        return {
-            fillColor: "#00d4aa",
-            weight: 1,
-            color: "#1e2128",
-            fillOpacity: 0.2
-        };
+        const on = activeSector && getSectorID(feature.properties.Name) === activeSector;
+        return { fillColor: on ? C.orange : C.cream, weight: 1.2, color: C.cream, opacity: 0.55, fillOpacity: on ? 0.45 : 0.08 };
     };
 
     const handleMapClick = (latlng, wardName) => {
@@ -281,7 +94,7 @@ const CommunitySanitation = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (!formData.latitude) {
-            toast.error("Please click on the map to pin a location.");
+            toast.error("Choose a place on the map or a ward first.");
             return;
         }
 
@@ -296,7 +109,7 @@ const CommunitySanitation = () => {
 
         CommunitySanitationManager.addReport(newReport);
         CommunityIntelligenceManager.refresh(); // invalidate merged risk cache
-        toast.success("Issue Reported Successfully!");
+        toast.success("Report added. It now shows on the ward map in this browser.");
 
         setFormData({
             sector: "",
@@ -308,78 +121,34 @@ const CommunitySanitation = () => {
         setActiveSector(null);
     };
 
+    // Keyboard route to the same handler: drop the pin near the middle of a ward.
+    const pickWard = (id) => {
+        const f = wards && wards.features.find((x) => getSectorID(x.properties.Name) === id); if (!f) return;
+        const { type, coordinates } = f.geometry; const ring = (type === 'Polygon' ? coordinates : coordinates[0])[0];
+        const xs = ring.map((q) => q[0]); const ys = ring.map((q) => q[1]);
+        handleMapClick({ lat: (Math.min(...ys) + Math.max(...ys)) / 2, lng: (Math.min(...xs) + Math.max(...xs)) / 2 }, f.properties.Name);
+    };
+
     return (
         <CommunityLayout>
-          <PageContainer>
-            <CommunityHeader 
-              title="Report a Sanitation Issue"
-              subtitle="Spotted garbage, stagnant water, or an open drain? Pin it on the map and we'll alert the municipal team. Takes 30 seconds."
-              trustLine="🗂 147 issues reported this month · ⚡ Avg. municipal response: 48 hours"
-            />
-            <ContentGrid>
-            <MapSection>
-              <MapOverlayText>
-                <FiMapPin color="#ff4444" /> Tap map to pin location
-              </MapOverlayText>
-              <MapContainer center={solapurCenter} zoom={13} style={{ height: "100%", width: "100%", background: "#0a0c10" }} zoomControl={false}>
-                  <TileLayer
-                    url={CARTO_KEY
-                      ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`
-                      : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"}
-                    attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
-                    maxZoom={16}
-                  />
-                  {cityBoundary && <GeoJSON data={cityBoundary} style={{ color: "#94a3b8", weight: 2, fill: false }} />}
-                  {wards && <GeoJSON data={wards} style={getWardStyle} />}
-                  <LocationMarker
-                    position={formData.latitude ? { lat: formData.latitude, lng: formData.longitude } : null}
-                    wards={wards}
-                    onMapClick={handleMapClick}
-                  />
-              </MapContainer>
-            </MapSection>
-
-            <FormSection>
-              <Title>Report Details</Title>
-              <Subtitle>Help keep our city clean by providing accurate information.</Subtitle>
-              
-              <Form onSubmit={handleSubmit}>
-                <FormGroup>
-                    <Label>What is the issue?</Label>
-                    <Select
-                        value={formData.issue_type}
-                        onChange={e => setFormData({ ...formData, issue_type: e.target.value })}
-                    >
-                        <option>Uncollected Garbage</option>
-                        <option>Open Drain / Sewage</option>
-                        <option>Stagnant Water</option>
-                        <option>Overflowing Public Bin</option>
-                        <option>Broken Public Toilet</option>
-                    </Select>
-                </FormGroup>
-
-                <FormGroup>
-                    <Label>Location</Label>
-                    <LocationBadge $active={!!formData.latitude}>
-                      <FiMapPin size={20} />
-                      {formData.sector ? `${formData.sector}` : "Tap on the map above"}
-                    </LocationBadge>
-                </FormGroup>
-
-                <FormGroup>
-                    <Label>Photo Evidence</Label>
-                    <FileUploadBtn>
-                      <FiCamera size={20} />
-                      {formData.image ? "Photo Added" : "Take a Photo"}
-                      <input type="file" accept="image/*" onChange={(e) => setFormData({ ...formData, image: e.target.files[0] })} />
-                    </FileUploadBtn>
-                </FormGroup>
-
-                <SubmitButton type="submit">Submit Report <FiArrowRight /></SubmitButton>
-              </Form>
-            </FormSection>
-            </ContentGrid>
-          </PageContainer>
+            <PageHead><h1>Report a problem</h1><p>Garbage, standing water or an open drain. In this demo your report appears on the city map in this browser. No team is sent.</p></PageHead>
+            <Grid>
+                <div className="map">
+                    <div className="tip">{activeSector ? wardNo(activeSector) : "Tap the place on the map"}</div>
+                    <MapContainer center={solapurCenter} zoom={12} zoomControl={false} scrollWheelZoom={false}>
+                        <TileLayer url={DARK_TILES(CARTO_KEY)} attribution={TILE_CREDIT} />
+                        {cityBoundary && <GeoJSON data={cityBoundary} style={{ color: C.cream, weight: 2, fill: false }} interactive={false} />}
+                        {wards && <GeoJSON key={activeSector || "none"} data={wards} style={getWardStyle} />}
+                        <LocationMarker position={formData.latitude ? { lat: formData.latitude, lng: formData.longitude } : null} wards={wards} onMapClick={handleMapClick} />
+                    </MapContainer>
+                </div>
+                <form onSubmit={handleSubmit}>
+                    <Field role="group" aria-labelledby="iss"><span className="label" id="iss">What is wrong?</span><Choices $min="190px">{ISSUES.map(([v, t]) => <Choice as="label" key={v}><input type="radio" name="issue" value={v} checked={formData.issue_type === v} onChange={() => setFormData({ ...formData, issue_type: v })} />{t}</Choice>)}</Choices></Field>
+                    <Field><label htmlFor="rw">Where is it? Tap the map or choose a ward</label><Select id="rw" value={formData.sector || ""} onChange={(e) => pickWard(e.target.value)}><option value="" disabled>Choose a ward</option>{[...WARDS].sort((a, b) => a.id.localeCompare(b.id)).map((w) => <option key={w.id} value={w.id}>{w.no}{w.label && `, ${w.label}`}</option>)}</Select></Field>
+                    <Field><span className="label">Photo, if you have one</span><File><FiCamera size={20} aria-hidden="true" />{formData.image ? "Photo added" : "Add a photo"}<input type="file" accept="image/*" onChange={(e) => setFormData({ ...formData, image: e.target.files[0] })} /></File></Field>
+                    <Button type="submit" $block style={{ marginTop: 28, minHeight: 60, fontSize: 18 }}>Send the report <FiArrowRight aria-hidden="true" /></Button>
+                </form>
+            </Grid>
         </CommunityLayout>
     );
 };

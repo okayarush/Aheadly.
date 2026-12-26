@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 
 // Context Providers
 import { CityDataProvider } from './context/CityDataContext';
@@ -42,6 +42,8 @@ import EmergencySOS from './pages/EmergencySOS';
 
 // Global Copilot
 import AheadlyCopilot from './components/AheadlyCopilot';
+import CommandPalette from './cue/CommandPalette';
+import { C } from './cue/tokens';
 
 // Pages that render without sidebar (full-screen experiences)
 const FULLSCREEN_ROUTES = [
@@ -62,34 +64,45 @@ const FULLSCREEN_ROUTES = [
 
 const AppContainer = styled.div`
   display: flex;
-  flex-direction: column;
   height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-`;
-
-const MainContent = styled.div`
-  display: flex;
-  flex: 1;
-  overflow: hidden;
+  height: 100dvh;
+  background: ${C.cream};
+  @media (max-width: 1024px) { flex-direction: column; }
 `;
 
 const ContentArea = styled.main`
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  background: ${props => props.$isFullscreen ? 'transparent' : 'rgba(255, 255, 255, 0.95)'};
-  box-shadow: ${props => props.$isFullscreen ? 'none' : '0 20px 40px rgba(0, 0, 0, 0.1)'};
-  backdrop-filter: ${props => props.$isFullscreen ? 'none' : 'blur(10px)'};
+  overflow-x: hidden;
+  position: relative;
+  outline: none;
 `;
+
+// Route change: a hard orange edge sweeps the top while the new page settles in.
+const sweep = keyframes`0% { transform: scaleX(0); transform-origin: left } 55% { transform: scaleX(1); transform-origin: left } 56% { transform: scaleX(1); transform-origin: right } 100% { transform: scaleX(0); transform-origin: right }`;
+const settle = keyframes`from { opacity: 0 } to { opacity: 1 }`;
+const Sweep = styled.div`position: fixed; top: 0; left: 0; right: 0; height: 5px; background: ${C.orange}; z-index: 6000; pointer-events: none; animation: ${sweep} 620ms cubic-bezier(.16,1,.3,1) both;`;
+const Settle = styled.div`height: 100%; animation: ${settle} 260ms ease-out;`;
 
 function AppLayout() {
   const location = useLocation();
   const isFullscreen = FULLSCREEN_ROUTES.includes(location.pathname);
+  const content = useRef(null);
+  useEffect(() => {
+    const el = content.current; if (!el) return;
+    el.scrollTop = 0;
+    // Focus the scroll area so the keyboard scrolls the new page, unless a dialog already took focus.
+    if (!document.activeElement || !document.activeElement.closest('[role="dialog"]')) el.focus({ preventScroll: true });
+  }, [location.pathname]);
 
   return (
     <AppContainer>
-      <MainContent>
-        {!isFullscreen && <Sidebar />}
-        <ContentArea $isFullscreen={isFullscreen}>
+      {!isFullscreen && <Sidebar />}
+      <ContentArea id="content" ref={content} tabIndex={-1}>
+        <Sweep key={`s${location.pathname}`} aria-hidden="true" />
+        <Settle key={location.pathname}>
           <Routes>
             {/* Landing */}
             <Route path="/" element={<Home />} />
@@ -130,8 +143,9 @@ function AppLayout() {
             <Route path='/ngo' element={<ComingSoon />} />
             <Route path='/govt' element={<ComingSoon />} />
           </Routes>
-        </ContentArea>
-      </MainContent>
+        </Settle>
+      </ContentArea>
+      <CommandPalette />
       {!isFullscreen && <AheadlyCopilot />}
     </AppContainer>
   );
@@ -149,18 +163,18 @@ function App() {
             toastOptions={{
               duration: 4000,
               style: {
-                background: '#363636',
-                color: '#fff',
-                borderRadius: '10px',
+                background: C.ink,
+                color: C.cream,
+                borderRadius: 0,
                 padding: '12px 16px',
                 fontSize: '14px',
-                fontWeight: '500',
+                fontWeight: '700',
               },
               success: {
-                iconTheme: { primary: '#10B981', secondary: '#fff' },
+                iconTheme: { primary: C.teal, secondary: C.ink },
               },
               error: {
-                iconTheme: { primary: '#EF4444', secondary: '#fff' },
+                iconTheme: { primary: C.red, secondary: '#fff' },
               },
             }}
           />

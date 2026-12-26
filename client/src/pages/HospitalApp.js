@@ -1,97 +1,38 @@
-import React, { useState, useEffect } from "react";
-import styled, { keyframes } from "styled-components";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  FiActivity,
-  FiBell,
-  FiUser,
-  FiMonitor,
-  FiFileText,
-  FiAlertTriangle,
-  FiDroplet,
-  FiSettings,
-  FiCheckCircle,
-  FiFlag,
-  FiClipboard,
-  FiTrendingUp,
-  FiAlertCircle,
-  FiX,
-  FiShield
-} from "react-icons/fi";
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
+import toast from 'react-hot-toast';
+import { FiArrowRight, FiCheck, FiFlag, FiPlus } from 'react-icons/fi';
+import { C } from '../cue/tokens';
+import Logo from '../cue/Logo';
+import { Choice, Choices, Field, Input, Select } from '../cue/Form';
+import { Lead, Rows, Section, Split, TableWrap } from '../cue/Page';
+import { Button, Dialog, IconButton, IllustrativeTag, NumberTicker, RiskBadge, Skeleton } from '../cue/ui';
+import { wardNo } from '../cue/map/wardModel';
 
-// --- THEME & ANIMATIONS ---
-const BG_DARK = "#0d0f14";
-const SURFACE = "rgba(30, 33, 40, 0.6)";
-const BORDER = "rgba(255, 255, 255, 0.05)";
-const ACCENT = "#00d4aa";
+const Top = styled.header`position: sticky; top: 0; z-index: 50; background: ${C.cream}; border-bottom: 1px solid ${C.line}; .a { height: 68px; padding: 0 28px; display: flex; align-items: center; gap: 24px; } .a b { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; } .a .r { margin-left: auto; font-size: 14px; font-weight: 700; color: ${C.ink}; padding: 12px 0; text-underline-offset: 4px; white-space: nowrap; }
+  nav { display: flex; overflow-x: auto; padding: 0 16px; scrollbar-width: none; } nav::-webkit-scrollbar { display: none; } nav button { flex: none; min-height: 48px; padding: 0 14px; background: none; border: 0; cursor: pointer; font-size: 15px; font-weight: 700; color: ${C.ink}; display: flex; align-items: center; gap: 8px; transition: background 140ms; } nav button:hover { background: ${C.cream2}; } nav button[aria-pressed="true"] { background: ${C.ink}; color: ${C.cream}; } nav i { font-style: normal; background: ${C.orange}; color: ${C.ink}; min-width: 22px; height: 22px; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
+  @media (max-width: 640px) { .a { padding: 0 16px; gap: 14px; height: 62px; } nav { padding: 0 4px; } .a b { font-size: 14px; } }`;
+const Banner = styled.div`background: ${C.orange}; color: ${C.ink}; padding: 20px 28px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; p { font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; max-width: 52ch; } div { display: flex; gap: 10px; flex-wrap: wrap; } @media (max-width: 640px) { padding: 18px 16px; }`;
+const Hero = styled.section`background: ${C.ink}; color: ${C.cream}; padding: 40px 28px 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px 64px; align-items: end; .n { font-size: clamp(130px, 21vw, 320px); font-weight: 900; letter-spacing: -0.08em; line-height: .76; margin-left: -.04em; white-space: nowrap; } .n small { font-size: .42em; letter-spacing: -.04em; } h1 { font-size: clamp(24px, 3vw, 40px); font-weight: 900; letter-spacing: -0.045em; margin: 0 0 30px; line-height: 1; } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); padding: 28px 16px 34px; }`;
+const Bars = styled.div`display: grid; gap: 20px; > div > span { display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; margin-bottom: 8px; font-variant-numeric: tabular-nums; } .t { height: 18px; background: ${(p) => (p.$ink ? C.ink3 : C.line)}; } .t i { display: block; height: 100%; background: ${(p) => (p.$ink ? C.cream : C.ink)}; transform-origin: left; transition: transform 800ms cubic-bezier(.16,1,.3,1); } .t i.hot { background: ${C.orange}; }`;
+const Columns = styled.div`display: flex; align-items: flex-end; gap: 4px; height: 180px; border-bottom: 2px solid ${C.ink}; margin-top: 28px; > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; font-size: 15px; font-weight: 800; } i { display: block; background: ${C.ink}; transform-origin: bottom; animation: gr 620ms cubic-bezier(.16,1,.3,1) both; } i.now { background: ${C.orange}; } @keyframes gr { from { transform: scaleY(0); } }`;
+const Panel = styled.form`background: ${C.cream2}; padding: 26px 24px 28px; margin: 20px 0 32px; .g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } .g > div { margin-top: 0; } @media (max-width: 800px) { padding: 20px 16px; .g { grid-template-columns: minmax(0, 1fr); gap: 16px; } }`;
+const Area = styled.textarea`width: 100%; min-height: 110px; padding: 14px; font: 500 17px/1.5 inherit; background: #fff; color: ${C.ink}; border: 1.5px solid ${C.grey}; border-radius: 0; resize: vertical; font-family: inherit;`;
 
-const ANIM_PULSE_RED = keyframes`
-  0% { box-shadow: 0 0 0 0 rgba(255, 68, 68, 0.4); }
-  70% { box-shadow: 0 0 0 6px rgba(255, 68, 68, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 68, 68, 0); }
-`;
-const ANIM_PULSE = keyframes`
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 212, 170, 0.4); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 212, 170, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 212, 170, 0); }
-`;
+// Load bands: over 85% is severe, over 70% is high.
+const load = (p) => (p > 0.85 ? ['CRITICAL', 'Nearly full'] : p > 0.7 ? ['HIGH', 'Busy'] : ['LOW', 'Has room']);
+const STOCK = { OK: ['LOW', 'Enough'], LOW: ['HIGH', 'Low'], CRITICAL: ['CRITICAL', 'Very low'] };
+const SEV = { Mild: 'LOW', Moderate: 'MODERATE', Severe: 'CRITICAL' };
+const INC_SURGE = [
+  { disease: 'Dengue', code: 'A90', level: 'CRITICAL', strength: 'Strong signal', source: '4 hospital cases, 9 symptom reports and high surface heat', trend: 'Rising' },
+  { disease: 'Typhoid', code: 'A01.0', level: 'MODERATE', strength: 'Moderate signal', source: '3 hospital cases and 2 resident reports', trend: 'Steady' },
+  { disease: 'Respiratory', code: 'J12.9', level: 'LOW', strength: 'Weak signal', source: '5 resident reports and a change in weather', trend: 'Rising' },
+];
+const HOURS = [2, 4, 3, 6, 8, 12, 15, 10, 8, 14, 18, 22, 25, 20, 15, 10, 12];
+const WEEK = [['Dengue', 45], ['Typhoid', 20], ['Respiratory', 65], ['Other', 30]];
+const TABS = [['Overview', 'Today'], ['Beds', 'Beds'], ['Disease', 'Cases'], ['Stock', 'Medicine'], ['Handover', 'Handover'], ['Alerts', 'City alerts']];
 
-// --- LAYOUT COMPONENTS ---
-const AppContainer = styled.div`
-  display: flex; height: 100vh; width: 100vw;
-  background-color: ${BG_DARK}; color: #e2e8f0;
-  font-family: 'Inter', sans-serif; overflow: hidden;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 20px 20px;
-`;
-
-const Sidebar = styled.nav`
-  width: 260px; background: ${SURFACE}; border-right: 1px solid ${BORDER};
-  backdrop-filter: blur(12px); display: flex; flex-direction: column; padding: 1.5rem 0; z-index: 10;
-`;
-
-const NavItem = styled.div`
-  padding: 0.8rem 1.5rem; display: flex; align-items: center; gap: 0.75rem;
-  color: ${props => props.active ? ACCENT : '#94a3b8'};
-  background: ${props => props.active ? 'rgba(0, 212, 170, 0.08)' : 'transparent'};
-  border-left: 3px solid ${props => props.active ? ACCENT : 'transparent'};
-  cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.2s;
-  &:hover { background: rgba(0, 212, 170, 0.05); color: ${props => props.active ? ACCENT : '#e2e8f0'}; }
-`;
-
-const MainArea = styled.main`
-  flex: 1; display: flex; flex-direction: column; overflow: hidden;
-`;
-
-const TopBar = styled.header`
-  height: 70px; background: ${SURFACE}; border-bottom: 1px solid ${BORDER}; backdrop-filter: blur(12px);
-  display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; z-index: 10;
-`;
-const StatusIndicator = styled.div`
-  display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #94a3b8;
-  font-family: 'IBM Plex Mono', monospace; background: rgba(255,255,255,0.03);
-  padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid ${BORDER};
-`;
-const PulsingDot = styled.div` width: 8px; height: 8px; background: ${ACCENT}; border-radius: 50%; animation: ${ANIM_PULSE} 2s infinite; `;
-const HandoverLoadingWrapper = styled.div`
-  padding: 3rem;
-  text-align: center;
-  color: ${ACCENT};
-  animation: ${ANIM_PULSE} 1s infinite;
-`;
-const AlertIconWrapper = styled.div`
-  background: white;
-  border-radius: 50%;
-  padding: 0.2rem;
-  animation: ${ANIM_PULSE_RED} 1.5s infinite;
-`;
-const ContentScroll = styled.div` flex: 1; overflow-y: auto; padding: 1.5rem 2rem; position: relative; `;
-const SectionTitle = styled.h2` font-size: 1.2rem; font-weight: 800; margin-bottom: 1rem; color: white; display: flex; align-items: center; gap: 0.5rem; `;
-const Table = styled.table` width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; `;
-const Th = styled.th` padding: 1rem; color: #64748b; font-weight: 700; border-bottom: 1px solid ${BORDER}; `;
-const Td = styled.td` padding: 1rem; border-bottom: 1px solid ${BORDER}; color: #e2e8f0; `;
-
-// --- DATA ---
 const INITIAL_DEPARTMENTS = [
   { id: 'd1', name: 'General Medicine Wing', general: [45, 60], icu: [0, 0], iso: [0,0], ped: [0,0], mat: [0,0] },
   { id: 'd2', name: 'ICU Block A', general: [0,0], icu: [22, 24], iso: [0,0], ped: [0,0], mat: [0,0] },
@@ -103,22 +44,9 @@ const INITIAL_DEPARTMENTS = [
   { id: 'd8', name: 'Surgical Ward', general: [28, 40], icu: [0,0], iso: [0,0], ped: [0,0], mat: [0,0] }
 ];
 
-const ALERT_TYPES = {
-  OUTBREAK: { color: '#ff4444', icon: '🔴', label: 'OUTBREAK WARNING' },
-  AI_PREDICTION: { color: '#ff8c42', icon: '🟠', label: 'AI PREDICTION' },
-  STOCK: { color: '#ffd166', icon: '🟡', label: 'STOCK REPLENISHMENT' },
-  REPORTING: { color: '#4da6ff', icon: '🔵', label: 'MANDATORY REPORTING' },
-  SYMPTOM: { color: '#b48aff', icon: '🟣', label: 'CITIZEN SYMPTOM CLUSTER' }
-};
 const INITIAL_ALERTS = [
-  { id: 1, type: 'OUTBREAK', title: 'Dengue Outbreak Detected', desc: 'A sudden spike of cases reported from Sector-12. Prepare isolation wards.', source: 'SMC Health Command', wards: ['Sector-12'], time: '10 mins ago', status: 'pending' },
-  { id: 2, type: 'AI_PREDICTION', title: 'High Typhoid Risk', desc: 'AI engine predicts increased typhoid admissions.', source: 'AI Engine', wards: ['Sector-4', 'Sector-5'], time: '2 hours ago', status: 'pending' }
-];
-
-const INC_SURGE = [
-  { disease: 'Dengue', code: 'A90', strength: 'STRONG', source: '4 hospital cases + 9 community symptom reports + satellite heat index HIGH', trend: '↑ Rising', color: '#ff4444' },
-  { disease: 'Typhoid', code: 'A01.0', strength: 'MODERATE', source: '3 hospital cases + 2 community reports', trend: '→ Stable', color: '#ff8c42' },
-  { disease: 'Respiratory', code: 'J12.9', strength: 'WEAK', source: '5 community reports + weather change', trend: '↑ Rising', color: '#22c55e' }
+  { id: 1, type: 'OUTBREAK', title: 'Dengue cases are rising', desc: 'A sharp rise in cases from Ward 12. Prepare isolation beds.', source: 'City health office', wards: ['Sector-12'], time: '10 minutes ago', status: 'pending' },
+  { id: 2, type: 'AI_PREDICTION', title: 'More typhoid likely', desc: 'The forecast shows more typhoid admissions this week.', source: 'Forecast', wards: ['Sector-04', 'Sector-05'], time: '2 hours ago', status: 'pending' }
 ];
 
 const ICD10_LIST = [ "A90 Dengue", "A01.0 Typhoid", "J12.9 Pneumonia", "A09 Diarrhoea", "B54 Malaria", "A97 Dengue Haemorrhagic", "J18.9 Pneumonia unspecified", "A15 Tuberculosis", "B24 HIV", "J11 Influenza", "K29 Gastritis", "A06 Amoebiasis", "B05 Measles", "A36 Diphtheria", "A33 Neonatal Tetanus", "Z23 Vaccination encounter", "J00 Common Cold", "A77 Spotted fever", "B50 Falciparum Malaria", "A92 Other mosquito-borne fever" ];
@@ -132,26 +60,27 @@ const MEDICINES = [
 ];
 
 export default function HospitalApp() {
+  const navigate = useNavigate();
+  const [done, setDone] = useState({}); // demo-only button feedback
+  const act = (key, text) => { setDone((p) => ({ ...p, [key]: true })); toast(text); };
   const [activeTab, setActiveTab] = useState('Overview');
-  const [syncMins, setSyncMins] = useState(0);
   const [depts, setDepts] = useState(INITIAL_DEPARTMENTS);
-  const [lastSynced, setLastSynced] = useState("Just now");
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
   const [dismissSurgeBanner, setDismissSurgeBanner] = useState(false);
   const [showSurgePlan, setShowSurgePlan] = useState(false);
   
-  const [meds, setMeds] = useState(MEDICINES);
+  const [meds] = useState(MEDICINES);
   
   // Handover state
-  const [handoverShift, setHandoverShift] = useState('Morning (6am–2pm)');
+  const [handoverShift, setHandoverShift] = useState('Morning, 6 am to 2 pm');
   const [handoverLoading, setHandoverLoading] = useState(false);
   const [handoverData, setHandoverData] = useState(null);
 
   // Case Feed
   const [cases, setCases] = useState([
-    { id: 101, time: '10:45 AM', code: 'A90 Dengue', dept: 'Isolation Ward', type: 'Adult', visit: 'Admission', severity: 'Severe', source: 'auto' },
-    { id: 102, time: '10:12 AM', code: 'J12.9 Pneumonia', dept: 'Pediatric Ward', type: 'Child', visit: 'Admission', severity: 'Moderate', source: 'auto' },
-    { id: 103, time: '09:30 AM', code: 'A01.0 Typhoid', dept: 'General Medicine Wing', type: 'Senior', visit: 'OPD', severity: 'Mild', source: 'auto' }
+    { id: 101, time: '10:45 AM', code: 'A90 Dengue', dept: 'Isolation Ward', type: 'Adult', visit: 'Admission', severity: 'Severe', source: 'sample' },
+    { id: 102, time: '10:12 AM', code: 'J12.9 Pneumonia', dept: 'Pediatric Ward', type: 'Child', visit: 'Admission', severity: 'Moderate', source: 'sample' },
+    { id: 103, time: '09:30 AM', code: 'A01.0 Typhoid', dept: 'General Medicine Wing', type: 'Senior', visit: 'OPD', severity: 'Mild', source: 'sample' }
   ]);
   const [showManualForm, setShowManualForm] = useState(false);
   const [manualForm, setManualForm] = useState({ code: '', dept: '', ptype: 'Adult', visit: 'Admission', sdate: '', severity: 'Mild', notes: '' });
@@ -160,19 +89,15 @@ export default function HospitalApp() {
   useEffect(() => {
     const bedInt = setInterval(() => {
       setDepts(prev => prev.map(d => {
-        const mod = d;
+        const next = { ...d };
         ['general', 'icu', 'iso', 'ped', 'mat'].forEach(k => {
-          if (mod[k][1] > 0) {
-            const change = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
-            mod[k][0] = Math.max(0, Math.min(mod[k][1], mod[k][0] + change));
-          }
+          const [used, all] = d[k];
+          if (all > 0) next[k] = [Math.max(0, Math.min(all, used + Math.floor(Math.random() * 3) - 1)), all];
         });
-        return { ...mod };
+        return next;
       }));
-      setLastSynced("Just now");
     }, 30000);
-    const syncInt = setInterval(() => setSyncMins(p => p >= 15 ? 0 : p + 1), 60000);
-    return () => { clearInterval(bedInt); clearInterval(syncInt); };
+    return () => clearInterval(bedInt);
   }, []);
 
   // Recalculate Totals
@@ -197,6 +122,7 @@ export default function HospitalApp() {
     if (!manualForm.code || !manualForm.dept) return;
     setCases([{ id: Date.now(), time: 'Just now', code: manualForm.code, dept: manualForm.dept, type: manualForm.ptype, visit: manualForm.visit, severity: manualForm.severity, source: 'manual' }, ...cases]);
     setShowManualForm(false);
+    toast.success('Case added to this list');
   };
 
   const generateHandover = () => {
@@ -205,499 +131,104 @@ export default function HospitalApp() {
       setHandoverLoading(false);
       setHandoverData({
         beds: `${totals.gen[0]+totals.icu[0]+totals.iso[0]+totals.ped[0]} occupied`,
-        critical: isICUCritical ? 'ICU Block A at CRITICAL' : 'Stable',
+        critical: isICUCritical ? 'ICU is over 85% full' : 'ICU is within limits',
         cases: cases.length,
         severe: cases.filter(c => c.severity === 'Severe').length,
         alerts: alerts.filter(a => a.status === 'pending').length
       });
-    }, 1500);
+    }, 900);
   };
 
-  const renderMeds = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}}>
-      <SectionTitle><FiDroplet/> Medicine & Stock</SectionTitle>
-      <div style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', overflow:'hidden', marginTop:'2rem'}}>
-        <Table>
-          <thead>
-            <tr style={{background:'#0f1115', borderBottom:`1px solid ${BORDER}`}}>
-              <Th>ITEM</Th><Th>CATEGORY</Th><Th>CURRENT STOCK</Th><Th>THRESHOLD</Th><Th>STATUS</Th><Th>ACTION</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {meds.map(m => (
-              <tr key={m.id} style={{borderBottom:`1px solid ${BORDER}`}}>
-                <Td style={{fontWeight:'bold'}}>{m.name}</Td>
-                <Td style={{color:'#94a3b8'}}>{m.cat}</Td>
-                <Td style={{fontFamily:'IBM Plex Mono'}}>{m.stock} {m.unit}</Td>
-                <Td style={{fontFamily:'IBM Plex Mono', color:'#64748b'}}>{m.thresh}</Td>
-                <Td>
-                  <span style={{
-                    background: m.status === 'OK' ? '#22c55e20' : m.status === 'LOW' ? '#f9731620' : '#ef444420',
-                    color: m.status === 'OK' ? '#22c55e' : m.status === 'LOW' ? '#f97316' : '#ef4444',
-                    padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold'
-                  }}>
-                    {m.status}
-                  </span>
-                </Td>
-                <Td>
-                  {m.status !== 'OK' && (
-                    <button style={{background:'transparent', border:`1px solid ${ACCENT}`, color:ACCENT, padding:'0.4rem 0.8rem', borderRadius:'4px', fontSize:'0.8rem', cursor:'pointer'}}>Request Order</button>
-                  )}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </div>
-    </motion.div>
-  );
-
-  const renderAlerts = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}}>
-      <SectionTitle style={{marginBottom:'2rem'}}><FiAlertTriangle/> SMC Health Command Alerts</SectionTitle>
-      <div style={{display:'flex', flexDirection:'column', gap:'1rem'}}>
-        {alerts.map(alert => {
-          const t = ALERT_TYPES[alert.type];
-          return (
-            <div key={alert.id} style={{
-              background: alert.status === 'acknowledged' ? 'rgba(255,255,255,0.02)' : `${t.color}10`,
-              border: `1px solid ${alert.status === 'acknowledged' ? BORDER : `${t.color}40`}`,
-              borderRadius: '8px', padding: '1.5rem', display: 'flex', gap: '1.5rem', alignItems: 'flex-start'
-            }}>
-              <div style={{fontSize:'2rem'}}>{t.icon}</div>
-              <div style={{flex: 1}}>
-                <div style={{display:'flex', alignItems:'center', gap:'1rem', marginBottom:'0.5rem'}}>
-                  <span style={{background: `${t.color}20`, color: t.color, padding:'0.2rem 0.6rem', borderRadius:'4px', fontSize:'0.7rem', fontWeight:'bold'}}>{t.label}</span>
-                  <span style={{fontSize:'0.7rem', color:'#64748b', fontFamily:'IBM Plex Mono'}}>{alert.time}</span>
-                  {alert.status === 'acknowledged' && <span style={{color: '#00d4aa', fontSize:'0.8rem', fontWeight:'bold', marginLeft:'auto'}}><FiCheckCircle/> Acknowledged</span>}
-                </div>
-                <h3 style={{fontSize:'1.1rem', margin:'0 0 0.5rem', color: alert.status === 'acknowledged' ? '#94a3b8' : 'white'}}>{alert.title}</h3>
-                <p style={{fontSize:'0.85rem', color:'#94a3b8', margin:'0 0 1rem', lineHeight:1.5}}>{alert.desc}</p>
-                <div style={{fontSize:'0.75rem', color:'#64748b'}}><strong>Source:</strong> {alert.source} &nbsp;|&nbsp; <strong>Affected Wards:</strong> {alert.wards.join(', ')}</div>
-              </div>
-              {alert.status === 'pending' && (
-                <div style={{display:'flex', flexDirection:'column', gap:'0.5rem'}}>
-
-                  <button onClick={() => setAlerts(alerts.map(a => a.id === alert.id ? { ...a, status: 'acknowledged' } : a))} style={{background:'transparent', border:`1px solid ${t.color}`, color:t.color, padding:'0.6rem 1rem', borderRadius:'4px', fontWeight:'bold', cursor:'pointer'}}>Acknowledge Quick</button>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </motion.div>
-  );
-
-  const renderOverview = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}} style={{display:'flex', flexDirection:'column', gap:'2rem'}}>
-      <div style={{display:'flex', gap:'1.5rem'}}>
-        {/* Your Facility at a Glance */}
-        <div style={{flex: 1, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: '8px', padding: '1.5rem'}}>
-          <SectionTitle>Your Facility at a Glance</SectionTitle>
-          <div style={{fontSize:'0.8rem', color:'#94a3b8', marginBottom:'1rem'}}>Bed Breakdown by Department</div>
-          <div style={{display:'flex', height:'24px', borderRadius:'12px', overflow:'hidden', marginBottom:'1rem'}}>
-            <div style={{flex: totals.gen[1], background:'#4da6ff', borderRight:'1px solid #111'}} title="General"></div>
-            <div style={{flex: totals.icu[1], background:'#ff8c42', borderRight:'1px solid #111'}} title="ICU"></div>
-            <div style={{flex: totals.iso[1], background:'#b48aff', borderRight:'1px solid #111'}} title="Isolation"></div>
-            <div style={{flex: totals.ped[1], background:'#22c55e'}} title="Pediatric/Maternity"></div>
-          </div>
-          <div style={{display:'flex', gap:'1rem', fontSize:'0.75rem', color:'#aaa', marginBottom:'2rem'}}>
-            <span style={{color:'#4da6ff'}}>■ General</span> <span style={{color:'#ff8c42'}}>■ ICU</span> <span style={{color:'#b48aff'}}>■ Isolation</span> <span style={{color:'#22c55e'}}>■ Ped/Mat</span>
-          </div>
-
-          <div style={{fontSize:'0.8rem', color:'#94a3b8', marginBottom:'1rem'}}>Today's Admission Velocity</div>
-          <div style={{display:'flex', alignItems:'flex-end', gap:'4px', height:'60px', borderBottom:`1px solid ${BORDER}`}}>
-            {[2,4,3,6,8,12,15,10,8,14,18,22,25,20,15,10,12].map((v, i) => (
-              <div key={i} style={{flex:1, background: i === 12 ? ACCENT : '#1e2128', height:`${(v/25)*100}%`, borderRadius:'2px 2px 0 0'}}></div>
-            ))}
-          </div>
-          <div style={{background: 'rgba(255, 68, 68, 0.1)', border: '1px solid #ff4444', borderRadius:'8px', padding:'1rem', marginTop:'1.5rem', display:'flex', alignItems:'center', gap:'1rem'}}>
-            <FiAlertTriangle color="#ff4444" size={24}/>
-            <div>
-              <div style={{color:'#ff4444', fontWeight:'bold', fontSize:'0.9rem'}}>Projected full capacity</div>
-              <div style={{color:'#e2e8f0', fontSize:'0.85rem'}}>ICU Block A in ~4 hrs</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Expected Incoming Surge */}
-        <div style={{flex: 1.5, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: '8px', padding: '1.5rem', display:'flex', flexDirection:'column'}}>
-          <SectionTitle>Expected Incoming Surge</SectionTitle>
-          <p style={{fontSize:'0.85rem', color:'#94a3b8', margin:'0 0 1rem'}}>Intelligence feed of disease signals from nearby wards likely to route here.</p>
-          <div style={{display:'flex', gap:'1rem', overflowX:'auto', scrollbarWidth:'none', flex:1, paddingBottom:'0.5rem'}}>
-            {INC_SURGE.map((s,i) => (
-              <div key={i} style={{minWidth:'280px', background: `${s.color}10`, border: `1px solid ${s.color}40`, borderLeft: `4px solid ${s.color}`, borderRadius: '8px', padding:'1.2rem'}}>
-                <div style={{display:'flex', justifyContent:'space-between', marginBottom:'0.5rem'}}>
-                  <strong style={{color:'white', fontSize:'1.1rem'}}>{s.disease} <span style={{color:'#94a3b8', fontSize:'0.8rem'}}>{s.code}</span></strong>
-                  <span style={{color:s.color, fontSize:'0.75rem', fontWeight:'bold', background:`${s.color}20`, padding:'2px 6px', borderRadius:'4px'}}>{s.strength}</span>
-                </div>
-                <div style={{fontSize:'0.8rem', color:'#aaa', marginBottom:'1rem', height:'40px'}}>{s.source}</div>
-                <div style={{fontSize:'0.8rem', color: s.trend.includes('Rising') ? '#ff4444' : '#22c55e', fontWeight:'bold', marginBottom:'1rem'}}>{s.trend}</div>
-                <button style={{width:'100%', background:'transparent', border:`1px solid ${s.color}`, color:s.color, padding:'0.5rem', borderRadius:'6px', cursor:'pointer', fontSize:'0.8rem'}}>
-                  Pre-stock Meds →
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderBeds = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}} style={{display:'flex', flexDirection:'column', gap:'1.5rem'}}>
-      {/* 4 Stat Pills */}
-      <div style={{display:'flex', gap:'1rem'}}>
-        {[
-          {l: 'General Beds', o: totals.gen[0], t: totals.gen[1]},
-          {l: 'ICU Beds', o: totals.icu[0], t: totals.icu[1]},
-          {l: 'Isolation Beds', o: totals.iso[0], t: totals.iso[1]},
-          {l: 'Pediatric + Maternity', o: totals.ped[0], t: totals.ped[1]}
-        ].map(p => {
-          const pct = p.o/p.t; 
-          const color = pct > 0.85 ? '#ff4444' : pct > 0.7 ? '#ff8c42' : '#22c55e';
-          return (
-            <div key={p.l} style={{flex:1, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'1rem', display:'flex', alignItems:'center', justifyContent:'space-between'}}>
-              <span style={{fontSize:'0.8rem', fontWeight:'bold', color:'#94a3b8', textTransform:'uppercase'}}>{p.l}</span>
-              <div style={{fontFamily:'IBM Plex Mono', fontSize:'1.2rem', color: color}}>{p.o} <span style={{color:'#64748b', fontSize:'0.8rem'}}>/ {p.t}</span></div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Main Table */}
-      <div style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px'}}>
-        <div style={{padding:'1rem 1.5rem', borderBottom:`1px solid ${BORDER}`, display:'flex', justifyContent:'space-between'}}>
-          <SectionTitle style={{margin:0}}>This Hospital's Department Breakdown</SectionTitle>
-          <div style={{fontSize:'0.8rem', color:'#00d4aa', background:'rgba(0,212,170,0.1)', padding:'0.3rem 0.8rem', borderRadius:'20px', display:'flex', alignItems:'center', gap:'0.5rem'}}>
-            <FiActivity/> Live Sync Active
-          </div>
-        </div>
-        <Table>
-          <thead>
-            <tr>
-              <Th>DEPARTMENT</Th>
-              <Th>GENERAL</Th><Th>ICU</Th><Th>ISOLATION</Th><Th>PED/MAT</Th>
-              <Th>OCCUPANCY %</Th><Th>STATUS</Th><Th>LAST SYNCED</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {depts.map(d => {
-              const occ = d.general[0]+d.icu[0]+d.iso[0]+d.ped[0]+d.mat[0];
-              const tot = d.general[1]+d.icu[1]+d.iso[1]+d.ped[1]+d.mat[1];
-              const pct = tot === 0 ? 0 : occ/tot;
-              const color = pct > 0.85 ? '#ff4444' : pct > 0.70 ? '#ff8c42' : '#22c55e';
-              const status = pct > 0.85 ? 'CRITICAL' : pct > 0.70 ? 'HIGH LOAD' : 'AVAILABLE';
-              return (
-                <tr key={d.id}>
-                  <Td style={{fontWeight:'bold'}}>{d.name}</Td>
-                  <Td style={{fontFamily:'IBM Plex Mono'}}>{d.general[1]>0 ? `${d.general[0]}/${d.general[1]}` : '-'}</Td>
-                  <Td style={{fontFamily:'IBM Plex Mono'}}>{d.icu[1]>0 ? `${d.icu[0]}/${d.icu[1]}` : '-'}</Td>
-                  <Td style={{fontFamily:'IBM Plex Mono'}}>{d.iso[1]>0 ? `${d.iso[0]}/${d.iso[1]}` : '-'}</Td>
-                  <Td style={{fontFamily:'IBM Plex Mono'}}>{(d.ped[1]+d.mat[1])>0 ? `${d.ped[0]+d.mat[0]}/${d.ped[1]+d.mat[1]}` : '-'}</Td>
-                  <Td>
-                    <div style={{width:'100px', height:'4px', background:BORDER, borderRadius:'2px'}}>
-                      <div style={{width:`${pct*100}%`, height:'100%', background:color, borderRadius:'2px'}}></div>
-                    </div>
-                  </Td>
-                  <Td><span style={{fontSize:'0.7rem', fontWeight:'bold', padding:'0.2rem 0.5rem', borderRadius:'4px', background:`${color}20`, color:color}}>{status}</span></Td>
-                  <Td style={{fontSize:'0.75rem', color:'#64748b'}}>
-                    <div style={{color:ACCENT, marginBottom:'2px'}}>Synced from HMS</div>
-                    {lastSynced}
-                  </Td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </Table>
-      </div>
-
-      <div style={{display:'flex', gap:'1.5rem'}}>
-        <div style={{flex:1, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'1.5rem', display:'flex', flexDirection:'column', justifyContent:'center'}}>
-          <SectionTitle>Capacity Forecast</SectionTitle>
-          <p style={{color:'#aaa', fontSize:'0.9rem', lineHeight:1.6}}>Based on your current admission velocity, your <strong style={{color:'white'}}>ICU Block A</strong> is projected to reach full capacity in <strong style={{color:'#ff4444'}}>~4 hours</strong>.</p>
-        </div>
-        <div style={{flex:1.5, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'1.5rem'}}>
-          <SectionTitle>Pending Inter-Facility Transfers</SectionTitle>
-          <div style={{display:'flex', flexDirection:'column', gap:'0.8rem', marginTop:'1rem'}}>
-            <div style={{background:BG_DARK, border:`1px solid ${BORDER}`, padding:'1rem', borderRadius:'6px', display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-              <div>
-                <div style={{color:'white', fontWeight:'bold', fontSize:'0.9rem'}}>Senior (60-70) <span style={{color:'#ff8c42'}}>→ Receiving</span></div>
-                <div style={{fontSize:'0.8rem', color:'#94a3b8', marginTop:'4px'}}>From: District Hospital | Reason: Requires ICU</div>
-              </div>
-              <div style={{display:'flex', gap:'0.5rem'}}>
-                <button style={{background:'#22c55e', color:'#000', border:'none', padding:'0.4rem 1rem', borderRadius:'4px', fontWeight:'bold', cursor:'pointer'}}>Approve</button>
-                <button style={{background:'transparent', color:'#ff4444', border:'1px solid #ff4444', padding:'0.4rem 1rem', borderRadius:'4px', fontWeight:'bold', cursor:'pointer'}}>Decline</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderDisease = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}} style={{display:'flex', flexDirection:'column', gap:'1.5rem'}}>
-      <div style={{background: 'rgba(0, 212, 170, 0.1)', border: `1px solid ${ACCENT}`, borderRadius:'8px', padding:'1rem 1.5rem', display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-        <div style={{color:ACCENT, fontSize:'0.9rem', display:'flex', alignItems:'center', gap:'0.5rem'}}>
-          <FiCheckCircle/> Cases are auto-reported from your HMS. Data syncs every 15 minutes.
-        </div>
-        <button onClick={() => setShowManualForm(!showManualForm)} style={{background:'transparent', color:ACCENT, border:'none', fontWeight:'bold', cursor:'pointer', fontSize:'0.9rem'}}>
-          Report a Missing Case Manually +
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {showManualForm && (
-          <motion.div initial={{height:0, opacity:0}} animate={{height:'auto', opacity:1}} exit={{height:0, opacity:0}} style={{overflow:'hidden'}}>
-            <form onSubmit={handleManualSubmit} style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'1.5rem'}}>
-              <h3 style={{marginTop:0, color:'white', fontSize:'1rem'}}>Manual Entry Form</h3>
-              <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'1rem', marginBottom:'1rem'}}>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>ICD-10 Code *</label>
-                  <select required value={manualForm.code} onChange={e=>setManualForm({...manualForm, code:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}>
-                    <option value="">Select Code...</option>
-                    {ICD10_LIST.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>Department *</label>
-                  <select required value={manualForm.dept} onChange={e=>setManualForm({...manualForm, dept:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}>
-                    <option value="">Select Department...</option>
-                    {INITIAL_DEPARTMENTS.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>Onset Date</label>
-                  <input type="date" value={manualForm.sdate} onChange={e=>setManualForm({...manualForm, sdate:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}/>
-                </div>
-              </div>
-              <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'1rem', marginBottom:'1.5rem'}}>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>Patient Type</label>
-                  <select value={manualForm.ptype} onChange={e=>setManualForm({...manualForm, ptype:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}>
-                    <option>Infant</option><option>Child</option><option>Adult</option><option>Senior</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>Visit Type</label>
-                  <select value={manualForm.visit} onChange={e=>setManualForm({...manualForm, visit:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}>
-                    <option>Admission</option><option>OPD</option><option>Emergency</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{display:'block', fontSize:'0.75rem', color:'#aaa', marginBottom:'0.4rem'}}>Severity</label>
-                  <select value={manualForm.severity} onChange={e=>setManualForm({...manualForm, severity:e.target.value})} style={{width:'100%', padding:'0.8rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'4px'}}>
-                    <option>Mild</option><option>Moderate</option><option>Severe</option>
-                  </select>
-                </div>
-              </div>
-              <button type="submit" style={{background:ACCENT, color:'#000', border:'none', padding:'0.8rem 2rem', borderRadius:'4px', fontWeight:'bold', cursor:'pointer'}}>Submit Case</button>
-            </form>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px'}}>
-        <div style={{padding:'1.5rem', borderBottom:`1px solid ${BORDER}`}}>
-          <SectionTitle style={{margin:0}}>Disease Case Feed</SectionTitle>
-        </div>
-        <Table>
-          <thead>
-            <tr><Th>TIME</Th><Th>ICD-10 CODE</Th><Th>DEPARTMENT</Th><Th>PATIENT</Th><Th>VISIT TYPE</Th><Th>SEVERITY</Th><Th>SOURCE</Th><Th>ACTIONS</Th></tr>
-          </thead>
-          <tbody>
-            <AnimatePresence>
-              {cases.map(c => {
-                const sevColor = c.severity==='Severe'?'#ff4444':c.severity==='Moderate'?'#ff8c42':'#22c55e';
-                return (
-                  <motion.tr key={c.id} initial={{backgroundColor:'rgba(0,212,170,0.3)'}} animate={{backgroundColor:'transparent'}} transition={{duration:1}} style={{borderBottom:`1px solid ${BORDER}`}}>
-                    <Td style={{fontFamily:'IBM Plex Mono', color:'#94a3b8'}}>{c.time}</Td>
-                    <Td style={{fontWeight:'bold', color:'white'}}>{c.code}</Td>
-                    <Td>{c.dept}</Td>
-                    <Td>{c.type}</Td>
-                    <Td>{c.visit}</Td>
-                    <Td><span style={{color:sevColor, background:`${sevColor}20`, padding:'2px 8px', borderRadius:'10px', fontSize:'0.75rem', fontWeight:'bold'}}>{c.severity}</span></Td>
-                    <Td>
-                      {c.source === 'auto' ? 
-                        <span style={{color:ACCENT, background:'rgba(0,212,170,0.1)', padding:'2px 8px', borderRadius:'4px', fontSize:'0.75rem', fontWeight:'bold'}}>HMS Auto-sync</span> : 
-                        <span style={{color:'#ff8c42', background:'rgba(255,140,66,0.1)', padding:'2px 8px', borderRadius:'4px', fontSize:'0.75rem', fontWeight:'bold'}}>Manually Reported</span>
-                      }
-                    </Td>
-                    <Td>
-                      <button title="Flag for SMC" style={{background:'transparent', border:'none', color:'#ff4444', cursor:'pointer', fontSize:'1.1rem'}}><FiFlag/></button>
-                    </Td>
-                  </motion.tr>
-                )
-              })}
-            </AnimatePresence>
-          </tbody>
-        </Table>
-      </div>
-
-      <div style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'1.5rem'}}>
-        <SectionTitle>This Week's Disease Signal</SectionTitle>
-        <div style={{display:'flex', alignItems:'flex-end', gap:'2rem', height:'120px', marginTop:'1rem', borderBottom:`1px solid ${BORDER}`, paddingBottom:'0.5rem'}}>
-          {[{l:'Dengue',v:45,c:'#ff4444'}, {l:'Typhoid',v:20,c:'#ff8c42'}, {l:'Respiratory',v:65,c:'#4da6ff'}, {l:'Other',v:30,c:'#94a3b8'}].map(b => (
-            <div key={b.l} style={{flex:1, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'flex-end'}}>
-              <div style={{color:'white', fontFamily:'IBM Plex Mono', fontSize:'0.8rem', marginBottom:'4px'}}>{b.v}</div>
-              <div style={{width:'40px', background:b.c, height:`${b.v}px`, borderRadius:'4px 4px 0 0'}}></div>
-              <div style={{fontSize:'0.75rem', color:'#aaa', marginTop:'8px'}}>{b.l}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderHandover = () => (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}} style={{maxWidth:'600px', margin:'0 auto'}}>
-      <SectionTitle style={{fontSize:'1.5rem', marginBottom:'2rem'}}><FiClipboard/> Shift Handover</SectionTitle>
-      
-      <div style={{display:'flex', gap:'1rem', marginBottom:'2rem'}}>
-        <select value={handoverShift} onChange={e=>setHandoverShift(e.target.value)} style={{flex:1, padding:'1rem', background:SURFACE, border:`1px solid ${BORDER}`, color:'white', borderRadius:'8px'}}>
-          <option>Morning (6am–2pm)</option>
-          <option>Afternoon (2pm–10pm)</option>
-          <option>Night (10pm–6am)</option>
-        </select>
-        <button onClick={generateHandover} style={{background:ACCENT, color:'#000', border:'none', padding:'0 2rem', borderRadius:'8px', fontWeight:'bold', cursor:'pointer'}}>Generate Summary</button>
-      </div>
-
-      {handoverLoading && (
-        <HandoverLoadingWrapper>
-          Compiling handover from live data...
-        </HandoverLoadingWrapper>
-      )}
-
-      {handoverData && !handoverLoading && (
-        <motion.div initial={{y:20, opacity:0}} animate={{y:0, opacity:1}} style={{background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:'8px', padding:'2rem'}}>
-          <h3 style={{marginTop:0, borderBottom:`1px solid ${BORDER}`, paddingBottom:'1rem'}}>Handover Summary: {handoverShift}</h3>
-          
-          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'1.5rem', marginBottom:'2rem'}}>
-            <div>
-              <div style={{fontSize:'0.8rem', color:'#94a3b8', textTransform:'uppercase', marginBottom:'0.5rem'}}>Bed Status</div>
-              <div style={{fontWeight:'bold', color:'white'}}>{handoverData.beds}</div>
-              <div style={{fontSize:'0.9rem', color: isICUCritical ? '#ff4444' : '#22c55e'}}>{handoverData.critical}</div>
-            </div>
-            <div>
-              <div style={{fontSize:'0.8rem', color:'#94a3b8', textTransform:'uppercase', marginBottom:'0.5rem'}}>Cases This Shift</div>
-              <div style={{fontWeight:'bold', color:'white'}}>{handoverData.cases} Auto-Ingested</div>
-              <div style={{fontSize:'0.9rem', color:'#ff8c42'}}>{handoverData.severe} Severe</div>
-            </div>
-            <div>
-              <div style={{fontSize:'0.8rem', color:'#94a3b8', textTransform:'uppercase', marginBottom:'0.5rem'}}>Active SMC Alerts</div>
-              <div style={{fontWeight:'bold', color: handoverData.alerts > 0 ? '#ff4444' : '#22c55e'}}>{handoverData.alerts} Pending</div>
-            </div>
-          </div>
-
-          <div style={{marginBottom:'2rem'}}>
-            <label style={{display:'block', fontSize:'0.8rem', color:'#94a3b8', textTransform:'uppercase', marginBottom:'0.5rem'}}>Notes for Incoming Shift</label>
-            <textarea rows="3" placeholder="Add custom notes..." style={{width:'100%', padding:'1rem', background:BG_DARK, border:`1px solid ${BORDER}`, color:'white', borderRadius:'8px'}}></textarea>
-          </div>
-
-          <button style={{width:'100%', background:'#4da6ff', color:'#000', border:'none', padding:'1rem', borderRadius:'8px', fontWeight:'bold', cursor:'pointer'}}>
-            Mark Handover Complete →
-          </button>
-        </motion.div>
-      )}
-    </motion.div>
-  );
+  const pending = alerts.filter((a) => a.status === 'pending').length;
+  const icuPct = Math.round((totals.icu[0] / totals.icu[1]) * 100);
+  const kinds = [['General', totals.gen], ['ICU', totals.icu], ['Isolation', totals.iso], ['Children and maternity', totals.ped]];
+  const F = (k) => ({ id: `hf-${k}`, value: manualForm[k], onChange: (e) => setManualForm({ ...manualForm, [k]: e.target.value }) });
+  const bedBars = (ink) => <Bars $ink={ink}>{kinds.map(([t, [o, n]]) => <div key={t}><span>{t}<span>{o} of {n} in use</span></span><div className="t"><i className={o / n > 0.7 ? 'hot' : ''} style={{ transform: `scaleX(${o / n})` }} /></div></div>)}</Bars>;
+  const cell = ([o, n]) => (n > 0 ? `${o} / ${n}` : <span aria-label="None">-</span>);
 
   return (
-    <AppContainer>
-      <Sidebar>
-        <div style={{padding:'0 1.5rem 2rem', fontWeight:'900', fontSize:'1.2rem', letterSpacing:'1px', color:'white', display:'flex', alignItems:'center', gap:'0.5rem'}}>
-          <div style={{width:'24px', height:'24px', background:ACCENT, borderRadius:'4px'}}></div>
-          AHEADLY<span style={{color:ACCENT}}>.HOS</span>
-        </div>
-        
-        <NavItem active={activeTab === 'Overview'} onClick={() => setActiveTab('Overview')}><FiActivity/> Overview</NavItem>
-        <NavItem active={activeTab === 'Beds'} onClick={() => setActiveTab('Beds')}><FiMonitor/> Bed & ICU Status</NavItem>
-        <NavItem active={activeTab === 'Disease'} onClick={() => setActiveTab('Disease')}><FiFileText/> Disease Case Reporting</NavItem>
-        <NavItem active={activeTab === 'Stock'} onClick={() => setActiveTab('Stock')}><FiDroplet/> Medicine & Stock</NavItem>
-        <NavItem active={activeTab === 'Handover'} onClick={() => setActiveTab('Handover')}><FiClipboard/> Shift Handover</NavItem>
-        
-        <div style={{margin:'2rem 1.5rem 0.5rem', fontSize:'0.7rem', fontWeight:'700', color:'#64748b', letterSpacing:'0.05em'}}>SYSTEM</div>
-        <NavItem active={activeTab === 'Alerts'} onClick={() => setActiveTab('Alerts')}>
-          <FiAlertTriangle/> SMC Alerts 
-          {alerts.filter(a => a.status === 'pending').length > 0 && <span style={{background:'#ff4444', color:'white', padding:'2px 6px', borderRadius:'10px', fontSize:'0.65rem', marginLeft:'auto'}}>{alerts.filter(a => a.status === 'pending').length}</span>}
-        </NavItem>
-        <NavItem><FiSettings/> Integration Settings</NavItem>
+    <div>
+      <Top>
+        <div className="a"><Link to="/" aria-label="CUE home"><Logo height={24} /></Link><b>Solapur Civil Hospital</b><Link className="r" to="/dashboard" onClick={(e) => { e.preventDefault(); navigate('/dashboard'); }}>City portal</Link></div>
+        <nav aria-label="Hospital">{TABS.map(([k, t]) => <button key={k} type="button" aria-pressed={activeTab === k} onClick={() => setActiveTab(k)}>{t}{k === 'Alerts' && pending > 0 && <i aria-label={`${pending} new`}>{pending}</i>}</button>)}</nav>
+      </Top>
 
-        <div style={{ marginTop: "auto", borderTop: `1px solid ${BORDER}`, paddingTop: "1rem" }}>
-          <NavItem onClick={() => navigate("/dashboard")}>
-            <FiShield color={ACCENT} /> SMC Admin Portal
-          </NavItem>
-        </div>
-      </Sidebar>
+      {activeTab === 'Overview' && (
+        <>
+          {showBanner && <Banner role="status"><p>{hasOutbreak ? 'Dengue is rising in Ward 12.' : ''} ICU is {icuPct}% full. Get the surge plan ready.</p><div><Button $v="ink" onClick={() => setShowSurgePlan(true)}>Open the plan</Button><Button $v="line" onClick={() => setDismissSurgeBanner(true)}>Dismiss</Button></div></Banner>}
+          <Hero><div><h1>ICU beds in use</h1><div className="n"><NumberTicker value={icuPct} duration={900} /><small>%</small></div><div style={{ marginTop: 28 }}><IllustrativeTag ink>Illustrative hospital data</IllustrativeTag></div></div>{bedBars(true)}</Hero>
+          <Section><Split><div><h2>What may come next</h2><p style={{ color: C.grey }}>Signals from nearby wards that could bring patients here.</p></div>
+            <Rows>{INC_SURGE.map((s) => <li key={s.disease} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', justifyContent: 'space-between', alignItems: 'center' }}><div><h3>{s.disease}, {s.trend.toLowerCase()}</h3><p>{s.source}</p><div style={{ marginTop: 10 }}><RiskBadge level={s.level}>{s.strength}</RiskBadge></div></div><Button $v="line" disabled={done[s.disease]} onClick={() => act(s.disease, `Demo only. No order was placed for ${s.disease.toLowerCase()} stock.`)}>{done[s.disease] ? 'Marked' : 'Stock up'}</Button></li>)}</Rows></Split></Section>
+          <Section><h2>Admissions today</h2><Lead>Each bar is one hour. The peak hour is orange.</Lead><Columns role="img" aria-label="Admissions by hour, peaking at 25">{HOURS.map((v, i) => <div key={i}><i className={v === 25 ? 'now' : ''} style={{ height: `${(v / 25) * 100}%`, animationDelay: `${i * 22}ms` }} /></div>)}</Columns></Section>
+        </>
+      )}
 
-      <MainArea>
-        <TopBar>
-          <div style={{display:'flex', alignItems:'center', gap:'1.5rem'}}>
-            <div style={{display:'flex', flexDirection:'column'}}>
-              <span style={{fontWeight:'700', color:'white', fontSize:'1.1rem'}}>Solapur Civil Hospital</span>
-              <span style={{fontFamily:'IBM Plex Mono', fontSize:'0.75rem', color:'#64748b'}}>FACILITY_ID: SMC-HOS-0047</span>
-            </div>
-            <StatusIndicator>
-              <PulsingDot /> Live Sync Active (Last sync {syncMins === 0 ? 'just now' : `${syncMins} min ago`})
-            </StatusIndicator>
-          </div>
-          <div style={{display:'flex', alignItems:'center', gap:'1.5rem'}}>
-            <FiBell size={20} color="#94a3b8" />
-            <div style={{display:'flex', alignItems:'center', gap:'0.75rem', background:'rgba(255,255,255,0.05)', padding:'0.4rem 1rem', borderRadius:'50px', border:`1px solid ${BORDER}`}}>
-              <FiUser size={16} color={ACCENT} />
-              <div style={{display:'flex', flexDirection:'column'}}>
-                <span style={{fontSize:'0.8rem', fontWeight:'600'}}>Dr. R. Sharma</span>
-                <span style={{fontSize:'0.65rem', color:'#64748b'}}>Hospital Admin</span>
-              </div>
-            </div>
-          </div>
-        </TopBar>
+      {activeTab === 'Beds' && (
+        <>
+          <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: '0 0 36px' }}>Beds</h1>{bedBars(false)}<div style={{ marginTop: 24 }}><IllustrativeTag>Illustrative, changes every 30 seconds</IllustrativeTag></div></Section>
+          <Section><h2 style={{ marginBottom: 20 }}>By department</h2>
+            <TableWrap tabIndex={0} role="region" aria-label="Beds by department"><table><thead><tr>{['Department', 'General', 'ICU', 'Isolation', 'Children, maternity', 'In use', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
+              {depts.map((d) => { const all = [d.general, d.icu, d.iso, d.ped, d.mat]; const o = all.reduce((n, x) => n + x[0], 0); const t = all.reduce((n, x) => n + x[1], 0); const p = t ? o / t : 0; const [lv, w] = load(p); return <tr key={d.id}><td><b>{d.name}</b></td><td>{cell(d.general)}</td><td>{cell(d.icu)}</td><td>{cell(d.iso)}</td><td>{cell([d.ped[0] + d.mat[0], d.ped[1] + d.mat[1]])}</td><td><b>{Math.round(p * 100)}%</b></td><td><RiskBadge level={lv}>{w}</RiskBadge></td></tr>; })}
+            </tbody></table></TableWrap></Section>
+          <Section><Split><h2>Waiting for a transfer</h2><Rows><li style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', justifyContent: 'space-between', alignItems: 'center' }}><div><h3>Patient aged 60 to 70, needs ICU</h3><p>Coming from the District Hospital.</p></div>{done.transfer ? <b>{done.transfer === true ? 'Answered' : ''}</b> : <div style={{ display: 'flex', gap: 10 }}><Button onClick={() => act('transfer', 'Accepted in this demo. No hospital was told.')}>Accept</Button><Button $v="line" onClick={() => act('transfer', 'Declined in this demo. No hospital was told.')}>Decline</Button></div>}</li></Rows></Split></Section>
+        </>
+      )}
 
-        <ContentScroll>
-          <AnimatePresence>
-            {activeTab === 'Overview' && showBanner && (
-              <motion.div initial={{y:-20, opacity:0}} animate={{y:0, opacity:1}} exit={{opacity:0, height:0}} style={{background:'linear-gradient(90deg, #ff8c42 0%, #ff4444 100%)', borderRadius:'8px', padding:'1rem 1.5rem', marginBottom:'2rem', display:'flex', justifyContent:'space-between', alignItems:'center', boxShadow:'0 10px 20px rgba(255,68,68,0.2)'}}>
-                <div style={{display:'flex', alignItems:'center', gap:'1rem', color:'white'}}>
-                  <AlertIconWrapper><FiAlertCircle color="#ff4444" size={24}/></AlertIconWrapper>
-                  <strong>Surge Alert — ICU Block A at 95% capacity + Active Dengue Outbreak Warning from SMC. Recommended: Activate surge protocol.</strong>
+      {activeTab === 'Disease' && (
+        <>
+          <Section>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'space-between', alignItems: 'end' }}><div><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>Cases</h1><Lead>Cases you add stay in this list until you leave the page.</Lead></div><Button onClick={() => setShowManualForm(!showManualForm)} aria-expanded={showManualForm}><FiPlus aria-hidden="true" /> Add a case</Button></div>
+            {showManualForm && (
+              <Panel onSubmit={handleManualSubmit}>
+                <div className="g">
+                  <Field><label htmlFor="hf-code">Diagnosis (required)</label><Select required {...F('code')}><option value="">Choose</option>{ICD10_LIST.map((c) => <option key={c}>{c}</option>)}</Select></Field>
+                  <Field><label htmlFor="hf-dept">Department (required)</label><Select required {...F('dept')}><option value="">Choose</option>{INITIAL_DEPARTMENTS.map((d) => <option key={d.id}>{d.name}</option>)}</Select></Field>
+                  <Field><label htmlFor="hf-sdate">Symptoms began</label><Input type="date" {...F('sdate')} /></Field>
+                  <Field><label htmlFor="hf-ptype">Patient</label><Select {...F('ptype')}>{['Infant', 'Child', 'Adult', 'Senior'].map((o) => <option key={o}>{o}</option>)}</Select></Field>
+                  <Field><label htmlFor="hf-visit">Visit</label><Select {...F('visit')}>{['Admission', 'OPD', 'Emergency'].map((o) => <option key={o}>{o}</option>)}</Select></Field>
+                  <Field><label htmlFor="hf-severity">Severity</label><Select {...F('severity')}>{['Mild', 'Moderate', 'Severe'].map((o) => <option key={o}>{o}</option>)}</Select></Field>
                 </div>
-                <div style={{display:'flex', gap:'1rem'}}>
-                  <button onClick={()=>setShowSurgePlan(true)} style={{background:'white', color:'#ff4444', border:'none', padding:'0.6rem 1rem', borderRadius:'4px', fontWeight:'bold', cursor:'pointer'}}>View Surge Plan →</button>
-                  <button onClick={(e)=>{e.stopPropagation(); setDismissSurgeBanner(true)}} style={{background:'transparent', color:'white', border:'1px solid rgba(255,255,255,0.5)', padding:'0.6rem 1rem', borderRadius:'4px', cursor:'pointer'}}>Dismiss for 2 hours</button>
-                </div>
-              </motion.div>
+                <Button type="submit" style={{ marginTop: 22, minHeight: 52 }}>Save the case</Button>
+              </Panel>
             )}
-          </AnimatePresence>
+            <TableWrap style={{ marginTop: 28 }} tabIndex={0} role="region" aria-label="Cases"><table><thead><tr>{['Time', 'Diagnosis', 'Department', 'Patient', 'Visit', 'Severity', 'Source', 'Tell the city'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
+              {cases.map((c) => <tr key={c.id}><td>{c.time}</td><td><b>{c.code}</b></td><td>{c.dept}</td><td>{c.type}</td><td>{c.visit}</td><td><RiskBadge level={SEV[c.severity]}>{c.severity}</RiskBadge></td><td>{c.source === 'manual' ? 'You' : 'Sample'}</td><td><IconButton aria-label={`Flag ${c.code} for the city`} aria-pressed={!!done[c.id]} onClick={() => act(c.id, 'Flagged in this demo. The city was not told.')} style={done[c.id] ? { background: C.orange } : undefined}>{done[c.id] ? <FiCheck size={20} /> : <FiFlag size={20} />}</IconButton></td></tr>)}
+            </tbody></table></TableWrap>
+          </Section>
+          <Section><h2>This week</h2><div style={{ marginTop: 12 }}><IllustrativeTag>Illustrative counts</IllustrativeTag></div><Columns style={{ height: 240, gap: 20 }}>{WEEK.map(([t, v]) => <div key={t}><span style={{ fontSize: 'clamp(28px, 4vw, 54px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 1 }}>{v}</span><span style={{ margin: '2px 0 8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span><i className={v === 65 ? 'now' : ''} style={{ height: `${v * 0.95}%` }} /></div>)}</Columns></Section>
+        </>
+      )}
 
-          {activeTab === 'Overview' && renderOverview()}
-          {activeTab === 'Beds' && renderBeds()}
-          {activeTab === 'Disease' && renderDisease()}
-          {activeTab === 'Handover' && renderHandover()}
-          {activeTab === 'Stock' && renderMeds()}
-          {activeTab === 'Alerts' && renderAlerts()}
-          
-        </ContentScroll>
-      </MainArea>
+      {activeTab === 'Stock' && (
+        <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>Medicine</h1><div style={{ margin: '18px 0 28px' }}><IllustrativeTag>Illustrative stock</IllustrativeTag></div>
+          <Rows>{[...meds].sort((a, b) => a.stock / a.thresh - b.stock / b.thresh).map((m) => <li key={m.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '12px 24px', alignItems: 'center' }}><div><h3>{m.name}</h3><p>{m.stock} {m.unit} left. Reorder at {m.thresh}.</p><div style={{ marginTop: 10 }}><RiskBadge level={STOCK[m.status][0]}>{STOCK[m.status][1]}</RiskBadge></div></div>{m.status !== 'OK' && <Button $v={m.status === 'CRITICAL' ? 'primary' : 'line'} disabled={done[`m${m.id}`]} onClick={() => act(`m${m.id}`, 'Demo only. No order was placed.')}>{done[`m${m.id}`] ? 'Marked' : 'Order more'}</Button>}</li>)}</Rows></Section>
+      )}
 
-      <AnimatePresence>
-        {showSurgePlan && (
-          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} style={{position:'fixed', top:0, left:0, width:'100vw', height:'100vh', background:'rgba(0,0,0,0.8)', zIndex:999, display:'flex', alignItems:'center', justifyContent:'center'}}>
-            <motion.div initial={{scale:0.95}} animate={{scale:1}} style={{background:SURFACE, padding:'2.5rem', borderRadius:'12px', border:`1px solid ${BORDER}`, maxWidth:'500px', width:'100%'}}>
-              <div style={{display:'flex', justifyContent:'space-between', marginBottom:'1.5rem'}}>
-                <h2 style={{margin:0, color:'white'}}>Surge Protocol Checklist</h2>
-                <FiX size={24} color="#94a3b8" cursor="pointer" onClick={()=>setShowSurgePlan(false)}/>
-              </div>
-              <div style={{display:'flex', flexDirection:'column', gap:'1rem', marginBottom:'2rem'}}>
-                {['Convert Isolation Wing to ICU overflow', 'Halt elective surgeries', 'Notify on-call pulmonologists', 'Request NS1 kits from SMC'].map((item, i) => (
-                  <label key={i} style={{display:'flex', gap:'1rem', color:'#e2e8f0', cursor:'pointer'}}><input type="checkbox"/> {item}</label>
-                ))}
-              </div>
-              <button onClick={()=>{setShowSurgePlan(false); setDismissSurgeBanner(true);}} style={{width:'100%', padding:'1rem', background:ACCENT, border:'none', borderRadius:'8px', fontWeight:'bold', cursor:'pointer'}}>Activate Protocol & Dismiss</button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </AppContainer>
+      {activeTab === 'Handover' && (
+        <Section style={{ maxWidth: 900 }}><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: '0 0 30px' }}>Hand over the shift</h1>
+          <Choices $min="230px" role="group" aria-label="Shift">{['Morning, 6 am to 2 pm', 'Afternoon, 2 pm to 10 pm', 'Night, 10 pm to 6 am'].map((s) => <Choice key={s} type="button" aria-pressed={handoverShift === s} onClick={() => setHandoverShift(s)}>{s}</Choice>)}</Choices>
+          <Button style={{ marginTop: 18, minHeight: 56, fontSize: 17 }} onClick={generateHandover} disabled={handoverLoading}>Write the summary</Button>
+          <div aria-live="polite" style={{ marginTop: 36 }}>
+            {handoverLoading && <div role="status" aria-label="Writing the summary">{[70, 90, 50].map((w) => <div key={w} style={{ marginBottom: 14 }}><Skeleton $h={26} $w={`${w}%`} /></div>)}</div>}
+            {handoverData && !handoverLoading && (
+              <>
+                <Rows><li><h3>{handoverData.beds.replace('occupied', 'beds in use')}</h3><p>{handoverData.critical}</p></li><li><h3>{handoverData.cases} cases this shift</h3><p>{handoverData.severe} severe</p></li><li><h3>{handoverData.alerts} city alerts not yet seen</h3><p>Check the City alerts tab.</p></li></Rows>
+                <Field><label htmlFor="ho">Note for the next shift</label><Area id="ho" /></Field>
+                <Button $v="ink" style={{ marginTop: 16 }} disabled={done.handover} onClick={() => act('handover', 'Marked as done in this demo. Nothing was saved.')}>{done.handover ? 'Done' : 'Finish handover'}</Button>
+              </>
+            )}
+          </div>
+        </Section>
+      )}
+
+      {activeTab === 'Alerts' && (
+        <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>City alerts</h1><div style={{ margin: '18px 0 28px' }}><IllustrativeTag>Illustrative alerts</IllustrativeTag></div>
+          <Rows>{alerts.map((a) => <li key={a.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 32px', justifyContent: 'space-between', alignItems: 'center', opacity: 1 }}><div><h3 style={{ fontSize: 26, letterSpacing: '-0.04em' }}>{a.title}</h3><p style={{ color: C.ink, maxWidth: '56ch' }}>{a.desc}</p><p>{a.source}, {a.wards.map(wardNo).join(' and ')}. {a.time}.</p></div>{a.status === 'pending' ? <Button onClick={() => setAlerts(alerts.map((x) => (x.id === a.id ? { ...x, status: 'acknowledged' } : x)))}>Mark as seen</Button> : <b style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><FiCheck aria-hidden="true" /> Seen</b>}</li>)}</Rows></Section>
+      )}
+
+      <Dialog open={showSurgePlan} onClose={() => setShowSurgePlan(false)} title="Surge plan" width={560}>
+        <div style={{ padding: '20px 24px 26px' }}><Choices $min="100%">{['Turn the isolation wing into extra ICU beds', 'Pause planned surgery', 'Call in chest specialists', 'Ask the city for dengue test kits'].map((t) => <Choice as="label" key={t}><input type="checkbox" />{t}</Choice>)}</Choices><Button $block style={{ marginTop: 20, minHeight: 54 }} onClick={() => { setShowSurgePlan(false); setDismissSurgeBanner(true); }}>Start the plan <FiArrowRight aria-hidden="true" /></Button></div>
+      </Dialog>
+    </div>
   );
 }

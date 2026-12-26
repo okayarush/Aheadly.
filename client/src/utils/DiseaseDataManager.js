@@ -57,6 +57,13 @@ const FIXED_SECTOR_SIGNALS = {
         transmission: 'Aedes aegypti (Day biter)',
         cluster: 'Sporadic'
     }),
+    'Sector-04': buildSignal('dengue', 12, {
+        trend: 'Rising',
+        priority: 'HIGH',
+        displayName: 'Dengue',
+        transmission: 'Aedes aegypti (Day biter)',
+        cluster: 'Cluster'
+    }),
     'Sector-07': buildSignal('ari', 19, {
         trend: 'Rising',
         priority: 'HIGH',

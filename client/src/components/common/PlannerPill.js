@@ -2,94 +2,31 @@ import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { FiX, FiArrowRight } from "react-icons/fi";
 import { plannerQueue } from "../../services/plannerState";
-import { FiX } from "react-icons/fi";
+import { Button, IconButton } from "../../cue/ui";
+import { C, EASE } from "../../cue/tokens";
 
-const PillContainer = styled(motion.div)`
-  position: fixed;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%) !important; /* Framer Motion overrides this sometimes, so we use margin or flex instead */
-  background: #14b8a6;
-  color: white;
-  padding: 10px 16px 10px 20px;
-  border-radius: 100px;
-  box-shadow: 0 10px 25px rgba(20, 184, 166, 0.4);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 9999;
-  font-family: "Inter", sans-serif;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-  
-  &:hover {
-    background: #0f9d8f;
-  }
-`;
-
-const DismissBtn = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  transition: background 0.2s;
-  
-  &:hover {
-    background: rgba(255, 255, 255, 0.3);
-  }
-`;
+const Dock = styled.div`position: fixed; bottom: 24px; left: 0; right: 0; display: flex; justify-content: center; z-index: 4000; pointer-events: none; padding: 0 16px;`;
+const Pill = styled(motion.div)`pointer-events: auto; display: flex; background: ${C.orange}; color: ${C.ink}; box-shadow: 0 0 0 3px ${C.ink};`;
 
 const PlannerPill = () => {
-  const [unconsumed, setUnconsumed] = useState([]);
+  const [unconsumed, setUnconsumed] = useState(plannerQueue.getUnconsumed());
   const [dismissed, setDismissed] = useState(false);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    // Initial fetch
-    setUnconsumed(plannerQueue.getUnconsumed());
-    
-    // Subscribe to changes
-    const unsub = plannerQueue.subscribe(() => {
-      setUnconsumed(plannerQueue.getUnconsumed());
-      setDismissed(false); // Reshow if new items added
-    });
-    
-    return unsub;
-  }, []);
-
-  if (unconsumed.length === 0 || dismissed) return null;
-
-  const handleGo = (e) => {
-    if (e.target.closest("#dismiss-pill")) return;
-    navigate("/intervention-planner");
-  };
-
-  const str = unconsumed.length === 1 ? "1 alert queued" : `${unconsumed.length} alerts queued`;
-
+  useEffect(() => plannerQueue.subscribe(() => { setUnconsumed(plannerQueue.getUnconsumed()); setDismissed(false); }), []);
+  const n = unconsumed.length;
   return (
-    <div style={{ position: "fixed", bottom: 32, left: 0, right: 0, display: "flex", justifyContent: "center", zIndex: 9999, pointerEvents: "none" }}>
-    <AnimatePresence>
-      <PillContainer
-        initial={{ y: 80, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 80, opacity: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        onClick={handleGo}
-        style={{ pointerEvents: "auto", position: "relative", bottom: "auto", left: "auto", transform: "none" }}
-      >
-        <span>⚡ {str} → Go to Intervention Planner</span>
-        <DismissBtn id="dismiss-pill" onClick={(e) => { e.stopPropagation(); setDismissed(true); }}>
-          <FiX size={14} />
-        </DismissBtn>
-      </PillContainer>
-    </AnimatePresence>
-    </div>
+    <Dock role="status">
+      <AnimatePresence>
+        {n > 0 && !dismissed && (
+          <Pill initial={{ y: 90 }} animate={{ y: 0 }} exit={{ y: 90, opacity: 0 }} transition={{ duration: 0.32, ease: EASE.attack }}>
+            <Button onClick={() => navigate("/intervention-planner")}>{n === 1 ? "1 ward" : `${n} wards`} ready to plan <FiArrowRight /></Button>
+            <IconButton onClick={() => setDismissed(true)} aria-label="Dismiss"><FiX size={16} /></IconButton>
+          </Pill>
+        )}
+      </AnimatePresence>
+    </Dock>
   );
 };
-
 export default PlannerPill;

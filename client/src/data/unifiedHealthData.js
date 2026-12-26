@@ -436,15 +436,15 @@ export const generateTickerEvents = () => {
   Object.values(wardData).forEach(ward => {
     const hb = ward.hri.breakdown;
     if (hb.heatExposure >= 2.0)
-      events.push({ icon: '🌡️', text: `${ward.name} LST: ${(43 + (hb.heatExposure - 8) * (2 / 14)).toFixed(1)}°C` });
+      events.push({ icon: '', text: `${ward.name} LST: ${(43 + (hb.heatExposure - 8) * (2 / 14)).toFixed(1)}°C` });
     if (hb.waterStagnation >= 2.0)
-      events.push({ icon: '💧', text: `Stagnation alert — ${ward.name}` });
+      events.push({ icon: '', text: `Stagnation alert — ${ward.name}` });
     if (ward.communityReports.last7Days > 8)
-      events.push({ icon: '🗑️', text: `${ward.communityReports.last7Days} reports in ${ward.name} (7d)` });
+      events.push({ icon: '', text: `${ward.communityReports.last7Days} reports in ${ward.name} (7d)` });
     if (ward.hri.severity === 'HIGH')
-      events.push({ icon: '📊', text: `${ward.name} escalated — HRI ${ward.hri.total}/100` });
+      events.push({ icon: '', text: `${ward.name} escalated — HRI ${ward.hri.total}/100` });
     if (ward.diseases.dengue.trend === 'rising')
-      events.push({ icon: '🦟', text: `Dengue rising in ${ward.name}: ${ward.diseases.dengue.cases} cases` });
+      events.push({ icon: '', text: `Dengue rising in ${ward.name}: ${ward.diseases.dengue.cases} cases` });
   });
   return events;
 };
@@ -458,7 +458,7 @@ export const buildCopilotContext = (currentPage, selectedWardId = null, activeLa
   const ward = selectedWardId ? wardData[selectedWardId] : null;
   const vuln = selectedWardId ? wardVulnerabilityData[selectedWardId] : null;
 
-  let ctx = `CITY LIVE DATA: ${city.wardsMonitored} wards monitored | ${city.highRiskCount} HIGH risk (${city.highRiskNames.join(', ')}) | Avg HRI ${city.avgHRI}/100 | Hospital ${city.occupancyPercent}% occupied (${city.occupiedBeds}/${city.totalBeds} beds) | ${city.icuAvailable} ICU beds available | ${city.totalDiseaseSignals} disease signals active | ${city.totalCommunityReports} community reports (7d)\n`;
+  let ctx = `CITY DEMO DATA: ${city.wardsMonitored} wards monitored | ${city.highRiskCount} HIGH risk (${city.highRiskNames.join(', ')}) | Avg HRI ${city.avgHRI}/100 | Hospital ${city.occupancyPercent}% occupied (${city.occupiedBeds}/${city.totalBeds} beds) | ${city.icuAvailable} ICU beds available | ${city.totalDiseaseSignals} disease signals active | ${city.totalCommunityReports} community reports (7d)\n`;
   ctx += `VENTILATORS: ${city.ventilators.inUse}/${city.ventilators.total} in use | AMBULANCES: ${city.ambulances.active}/${city.ambulances.total} active\n`;
   ctx += `PAGE: ${currentPage}\n`;
 

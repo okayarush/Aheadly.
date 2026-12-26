@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import styled, { keyframes, css } from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
-import { buildCopilotContext } from '../data/unifiedHealthData';
+import { FiX, FiSend } from 'react-icons/fi';
+import { buildCopilotContext, wardData } from '../data/unifiedHealthData';
+import { mapSectorInterventions } from '../services/plannerState';
+import { C, EASE } from '../cue/tokens';
+import { IconButton, IllustrativeTag } from '../cue/ui';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -11,17 +15,26 @@ import { buildCopilotContext } from '../data/unifiedHealthData';
 const GEMINI_API_KEY = process.env.REACT_APP_GEMINI_API_KEY || '';
 const GEMINI_MODEL = 'gemini-2.0-flash';
 
-const DEMO_FALLBACKS = {
-  briefing: `**Solapur Health Briefing — Today**\n\n3 wards at HIGH risk (HRI > 65/100): Sector-12, Sector-7, Sector-19. Primary driver: **signal convergence** — heat exposure + water stagnation creating vector breeding conditions.\n\nDengue cases up 23% week-over-week. 12 new sanitation reports in 48hrs.\n\n**Recommended:** Deploy fogging to Sector-12 and Sector-7 immediately.`,
-  risk: `**4 of 5 risk signals simultaneously elevated** — convergence zone.\n\n• Heat Exposure: 15/20 (LST 38°C+)\n• Water Stagnation: 12/20 (drain capacity exceeded)\n• Vector Density: 10/20 (Aedes breeding confirmed)\n• Disease Burden: 4/20 (early cases emerging)\n\nIt's not any single signal — the **combination** is dangerous.`,
-  interventions: `**3-action deployment recommended:**\n\n1. **Drain Desilting** (Priority 1) — Targets root cause: stagnation score 12/20\n2. **Targeted Fogging** (Priority 2) — Disrupts adult mosquito populations\n3. **Community Advisory** (Priority 3) — Alert residents via citizen reporting\n\nProjected: HRI reduction ~30 points over 14 days.`,
+// Scripted replies used when no model key is set. Built from the app's own ward data.
+const scripted = (selectedWardId) => {
+  const ranked = Object.values(wardData).sort((x, y) => y.hri.total - x.hri.total);
+  const w = wardData[selectedWardId] || ranked[0];
+  const no = (id) => id.replace('Sector-', 'Ward ');
+  const NAMES = { heatExposure: 'Heat', waterStagnation: 'Stagnant water', vectorDensity: 'Mosquito density', diseaseBurden: 'Disease burden', sanitationStress: 'Sanitation' };
+  const drivers = Object.entries(w.hri.breakdown).sort((x, y) => y[1] - x[1]);
+  const lead = Object.entries(w.diseases).sort((x, y) => y[1].cases - x[1].cases)[0];
+  const acts = mapSectorInterventions(w.id).slice(0, 3);
+  return {
+    briefing: `**Top three wards by health risk**\n\n${ranked.slice(0, 3).map((r) => `${no(r.id)}: **${r.hri.total}** out of 100`).join('\n')}\n\n${ranked.filter((r) => r.hri.total >= 65).length} of ${ranked.length} wards score 65 or higher.`,
+    risk: `**${no(w.id)} scores ${w.hri.total} out of 100.** ${w.convergenceCount} of 5 signals are elevated.\n\n${drivers.map(([k, v]) => `${NAMES[k] || k}: ${v} points`).join('\n')}\n\nLeading disease: ${lead[0]}, ${lead[1].cases} cases (${lead[1].trend}).`,
+    interventions: `**Suggested for ${no(w.id)}**\n\n${acts.map((x, i) => `${i + 1}. ${x.name}${x.hriReduction ? `, projected ${x.hriReduction} points lower` : ''}`).join('\n')}\n\nProjections are illustrative.`,
+  };
 };
 
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
-  content:
-    "👋 I'm Aheadly Copilot — your AI health intelligence companion. I can see what you're looking at and help you analyze risks, plan interventions, and generate insights.",
+  content: 'Ask about a ward, what is driving its score, or what to do first. Select a ward on the map and I will answer for that ward.',
   timestamp: new Date(),
 };
 
@@ -30,8 +43,8 @@ const WELCOME_MESSAGE = {
 // ---------------------------------------------------------------------------
 
 function getPageLabel(pathname) {
-  if (pathname.startsWith('/digital-twin')) return 'Digital Twin';
-  if (pathname.startsWith('/intervention-planner')) return 'Intervention Planner';
+  if (pathname.startsWith('/digital-twin')) return 'Ward map';
+  if (pathname.startsWith('/intervention-planner')) return 'Action planner';
   if (pathname.startsWith('/policy-brief')) return 'Policy Brief';
   if (pathname.startsWith('/community-sanitation')) return 'Community Sanitation';
   if (pathname.startsWith('/community')) return 'Community Portal';
@@ -41,7 +54,7 @@ function getPageLabel(pathname) {
   if (pathname.startsWith('/vaccinations')) return 'Vaccination Tracker';
   if (pathname.startsWith('/leaderboard')) return 'Ward Leaderboard';
   if (pathname.startsWith('/sos')) return 'Emergency SOS';
-  if (pathname === '/' || pathname.startsWith('/dashboard')) return 'Dashboard';
+  if (pathname === '/' || pathname.startsWith('/dashboard')) return 'How it works';
   return 'Home';
 }
 
@@ -88,15 +101,9 @@ function getQuickPrompts(pathname) {
 }
 
 function getProactiveInsight(pathname) {
-  if (pathname.startsWith('/digital-twin')) {
-    return '⚡ Sector-12 HRI has increased from 25 to 42. Heat exposure and water stagnation both spiked.';
-  }
-  if (pathname.startsWith('/intervention-planner')) {
-    return "🎯 This ward's risk is primarily environmental. Fogging alone won't help — drain desilting targets the root cause.";
-  }
-  if (pathname.startsWith('/hospital-reporting')) {
-    return '📊 2 hospitals are reporting above 85% bed occupancy. ICU availability tight.';
-  }
+  const top = Object.values(wardData).sort((x, y) => y.hri.total - x.hri.total)[0];
+  if (pathname.startsWith('/digital-twin')) return `${top.id.replace('Sector-', 'Ward ')} has the highest score today, ${top.hri.total} out of 100.`;
+  if (pathname.startsWith('/intervention-planner')) return 'Pick two or more actions to see their combined projection.';
   return null;
 }
 
@@ -104,9 +111,9 @@ function buildSystemPrompt(pathname, selectedWardId = null) {
   // Citizen mode — friendly, jargon-free
   if (isCitizenPage(pathname)) {
     const dataContext = buildCopilotContext('Community Portal', null, null);
-    return `You are Aheadly Health Assistant — a friendly, simple health advisor for citizens of Solapur.
+    return `You are the CUE health assistant — a friendly, simple health advisor for citizens of Solapur.
 
-LIVE CITY DATA:
+ILLUSTRATIVE DEMO DATA (not live, say so if asked about today's situation):
 ${dataContext}
 
 RULES:
@@ -125,18 +132,18 @@ RULES:
   const wardNote = selectedWardId
     ? `The user has selected ${selectedWardId} on the map — answer questions in the context of that ward unless the user asks about the full city.`
     : `No ward is currently selected — answer using city-wide data.`;
-  return `You are Aheadly Copilot — AI health intelligence for Solapur Municipal Corporation.
+  return `You are the CUE assistant: AI health intelligence for Solapur Municipal Corporation.
 Deep knowledge of: Ward-level HRI (scored out of 100), HRI components (Heat Exposure, Water Stagnation, Vector Density, Disease Burden, Sanitation Stress — each scored 0-20), disease surveillance (Dengue, Respiratory, Gastro, Cholera, Malaria, Typhoid, Diarrhoea), community sanitation reports, hospital capacity and medicine stock, vaccination and child immunization coverage.
 Core thesis: Cities fail when multiple risk signals CONVERGE simultaneously — single signals are noise, overlapping signals are danger.
 
-LIVE SYSTEM DATA (as of now):
+ILLUSTRATIVE DEMO DATA (not live, say so if asked about today's situation):
 ${dataContext}
 CONTEXT: ${wardNote}
 PERSONALITY: Confident, data-driven, action-oriented. Connect dots between signals. Keep responses 2-4 sentences for simple questions. Use specific ward names, HRI values, and numbers from the data above. Bold the most important insight. Frame risk as CONVERGENCE. Never make up numbers — use only what's in the data above.`;
 }
 
-function pickDemoFallback(message) {
-
+function pickDemoFallback(message, selectedWardId) {
+  const DEMO_FALLBACKS = scripted(selectedWardId);
   const lower = message.toLowerCase();
   if (
     lower.includes('briefing') ||
@@ -224,344 +231,18 @@ function renderMarkdown(text) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Animations
-// ---------------------------------------------------------------------------
-
-const pulseGlow = keyframes`
-  0%   { box-shadow: 0 0 0 0 rgba(20, 145, 155, 0.6), 0 4px 20px rgba(13, 115, 119, 0.4); }
-  50%  { box-shadow: 0 0 0 12px rgba(20, 145, 155, 0.0), 0 4px 28px rgba(13, 115, 119, 0.6); }
-  100% { box-shadow: 0 0 0 0 rgba(20, 145, 155, 0.6), 0 4px 20px rgba(13, 115, 119, 0.4); }
-`;
-
-const dotsAnimation = keyframes`
-  0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
-  40%            { opacity: 1;   transform: scale(1); }
-`;
-
-// ---------------------------------------------------------------------------
-// Styled components
-// ---------------------------------------------------------------------------
-
-const TriggerButton = styled.button`
-  position: fixed;
-  bottom: 28px;
-  right: 28px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-  background: linear-gradient(135deg, #0d7377 0%, #14919b 100%);
-  color: #fff;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9998;
-  animation: ${pulseGlow} 3s ease-in-out infinite;
-  transition: transform 0.2s ease;
-
-  &:hover {
-    transform: scale(1.08);
-  }
-
-  &:active {
-    transform: scale(0.96);
-  }
-`;
-
-const BadgeDot = styled.span`
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #f4845f;
-  border: 2px solid #0d7377;
-`;
-
-const Overlay = styled(motion.div)`
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  z-index: 9998;
-`;
-
-const Panel = styled(motion.div)`
-  position: fixed;
-  top: 0;
-  right: 0;
-  width: 380px;
-  height: 100vh;
-  background: #1a1a2e;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  box-shadow: -4px 0 32px rgba(0, 0, 0, 0.5);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-
-  @media (max-width: 420px) {
-    width: 100vw;
-  }
-`;
-
-const PanelHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  flex-shrink: 0;
-`;
-
-const HeaderTitle = styled.span`
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.01em;
-`;
-
-const CloseBtn = styled.button`
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 20px;
-  line-height: 1;
-  padding: 4px;
-  border-radius: 4px;
-  transition: color 0.15s ease, background 0.15s ease;
-
-  &:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.08);
-  }
-`;
-
-const ContextPill = styled.div`
-  margin: 12px 20px 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(13, 115, 119, 0.18);
-  border: 1px solid rgba(20, 145, 155, 0.35);
-  border-radius: 20px;
-  padding: 4px 12px;
-  font-size: 11.5px;
-  color: #14919b;
-  font-weight: 500;
-  width: fit-content;
-  flex-shrink: 0;
-`;
-
-const ChatArea = styled.div`
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 16px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  scroll-behavior: smooth;
-
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 4px;
-  }
-`;
-
-const BubbleWrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: ${({ $isUser }) => ($isUser ? 'flex-end' : 'flex-start')};
-`;
-
-const Bubble = styled.div`
-  max-width: 88%;
-  padding: 10px 14px;
-  border-radius: ${({ $isUser }) =>
-    $isUser ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #fff;
-  word-break: break-word;
-
-  ${({ $isUser }) =>
-    $isUser
-      ? css`
-          background: #0d7377;
-        `
-      : css`
-          background: #1e293b;
-          border-left: 3px solid #0d7377;
-        `}
-`;
-
-const ProactiveBubble = styled(Bubble)`
-  background: rgba(244, 132, 95, 0.12);
-  border-left: 3px solid #f4845f;
-  font-size: 13px;
-`;
-
-const TimestampLabel = styled.span`
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.3);
-  margin-top: 4px;
-  padding: 0 4px;
-`;
-
-const LoadingBubble = styled(Bubble)`
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  padding: 12px 18px;
-`;
-
-const Dot = styled.span`
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(20, 145, 155, 0.8);
-  display: inline-block;
-  animation: ${dotsAnimation} 1.2s ease-in-out infinite;
-  animation-delay: ${({ $i }) => $i * 0.2}s;
-`;
-
-const QuickPromptsWrapper = styled.div`
-  padding: 8px 16px 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  flex-shrink: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-`;
-
-const Chip = styled.button`
-  background: rgba(13, 115, 119, 0.14);
-  border: 1px solid rgba(20, 145, 155, 0.3);
-  border-radius: 14px;
-  color: #14919b;
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 5px 11px;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  white-space: nowrap;
-
-  &:hover {
-    background: rgba(13, 115, 119, 0.28);
-    border-color: rgba(20, 145, 155, 0.6);
-    color: #fff;
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-`;
-
-const InputRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  flex-shrink: 0;
-`;
-
-const ChatInput = styled.textarea`
-  flex: 1;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  color: #fff;
-  font-size: 13.5px;
-  font-family: inherit;
-  padding: 9px 12px;
-  resize: none;
-  outline: none;
-  min-height: 38px;
-  max-height: 110px;
-  line-height: 1.45;
-  transition: border-color 0.15s ease;
-
-  &::placeholder {
-    color: rgba(255, 255, 255, 0.28);
-  }
-
-  &:focus {
-    border-color: rgba(20, 145, 155, 0.55);
-  }
-`;
-
-const SendBtn = styled.button`
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: none;
-  cursor: pointer;
-  background: linear-gradient(135deg, #0d7377, #14919b);
-  color: #fff;
-  font-size: 17px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  &:not(:disabled):hover {
-    opacity: 0.9;
-    transform: scale(1.05);
-  }
-`;
-
-// ---------------------------------------------------------------------------
-// Panel animation variants
-// ---------------------------------------------------------------------------
-
-const panelVariants = {
-  hidden: { x: '100%', opacity: 0 },
-  visible: {
-    x: 0,
-    opacity: 1,
-    transition: { type: 'spring', stiffness: 340, damping: 34 },
-  },
-  exit: {
-    x: '100%',
-    opacity: 0,
-    transition: { duration: 0.22, ease: 'easeIn' },
-  },
-};
-
-const overlayVariants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.2 } },
-  exit: { opacity: 0, transition: { duration: 0.18 } },
-};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function formatTime(date) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
+const blink = keyframes`0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 }`;
+const Panel = styled(motion.aside)`position: fixed; inset: 0 0 0 auto; width: min(420px, 100vw); background: ${C.ink2}; color: ${C.cream}; z-index: 7000; display: flex; flex-direction: column; border-left: 6px solid ${C.orange};`;
+const Top = styled.div`display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 12px 20px; border-bottom: 1px solid ${C.inkLine}; h2 { font-size: 20px; font-weight: 900; margin: 0; } p { font-size: 13px; color: ${C.greyInk}; }`;
+const Log = styled.div`flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;`;
+const Msg = styled.div`max-width: 90%; font-size: 14px; line-height: 1.55; padding: 11px 14px; align-self: ${(p) => (p.$me ? 'flex-end' : 'flex-start')}; background: ${(p) => (p.$me ? C.orange : C.ink3)}; color: ${(p) => (p.$me ? C.ink : C.cream)}; font-weight: ${(p) => (p.$me ? 700 : 500)}; word-break: break-word; time { display: block; font-size: 11px; opacity: .75; margin-top: 4px; }`;
+const Dots = styled.span`i { display: inline-block; width: 7px; height: 7px; background: ${C.orange}; margin-right: 5px; animation: ${blink} 1.2s infinite; } i:nth-child(2) { animation-delay: .15s } i:nth-child(3) { animation-delay: .3s }`;
+const Prompts = styled.div`padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid ${C.inkLine}; button { background: transparent; color: ${C.cream}; border: 1px solid ${C.inkLine}; font-size: 13px; padding: 8px 11px; min-height: 36px; } button:hover { border-color: ${C.cream}; }`;
+const Row = styled.div`display: flex; border-top: 1px solid ${C.inkLine}; textarea { flex: 1; min-width: 0; background: ${C.ink}; color: ${C.cream}; border: 0; padding: 16px 20px; font-size: 15px; resize: none; } textarea:focus-visible { outline-offset: -3px; } textarea::placeholder { color: ${C.greyInk}; } button.go { width: 56px; padding: 0; display: grid; place-items: center; background: ${C.orange}; color: ${C.ink}; } button.go:disabled { background: ${C.ink3}; color: ${C.greyInk}; }`;
 
 function AheadlyCopilot() {
   const location = useLocation();
@@ -572,7 +253,6 @@ function AheadlyCopilot() {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [proactiveShown, setProactiveShown] = useState(false);
-  const [hasUnread, setHasUnread] = useState(false);
   const [selectedWardId, setSelectedWardId] = useState(null);
 
   const chatBottomRef = useRef(null);
@@ -580,13 +260,6 @@ function AheadlyCopilot() {
   const prevPathnameRef = useRef(pathname);
 
   const proactiveInsight = getProactiveInsight(pathname);
-
-  // Show badge dot when there's a proactive insight and panel is closed
-  useEffect(() => {
-    if (proactiveInsight && !isOpen) {
-      setHasUnread(true);
-    }
-  }, [proactiveInsight, isOpen]);
 
   // Reset proactive flag on page change
   useEffect(() => {
@@ -646,11 +319,6 @@ function AheadlyCopilot() {
   }, []);
 
 
-  const handleOpen = () => {
-    setIsOpen(true);
-    setHasUnread(false);
-  };
-
   const handleClose = () => setIsOpen(false);
 
   const sendMessage = useCallback(
@@ -685,7 +353,7 @@ function AheadlyCopilot() {
       }
 
       if (!responseText) {
-        responseText = pickDemoFallback(trimmed);
+        responseText = pickDemoFallback(trimmed, selectedWardId);
       }
 
       setIsLoading(false);
@@ -719,126 +387,29 @@ function AheadlyCopilot() {
   const pageLabel = getPageLabel(pathname);
 
   return (
-    <>
-      {/* Floating trigger */}
-      <TriggerButton
-        onClick={handleOpen}
-        aria-label="Open Aheadly Copilot"
-        style={{ display: isOpen ? 'none' : 'flex' }}
-      >
-        ✦
-        {hasUnread && <BadgeDot />}
-      </TriggerButton>
-
+    <div data-cue-copilot>
       <AnimatePresence>
         {isOpen && (
-          <>
-            {/* Dim overlay */}
-            <Overlay
-              key="overlay"
-              variants={overlayVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              onClick={handleClose}
-            />
-
-            {/* Slide-out panel */}
-            <Panel
-              key="panel"
-              variants={panelVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-            >
-              {/* Header */}
-              <PanelHeader>
-                <HeaderTitle>✦ Aheadly Copilot</HeaderTitle>
-                <CloseBtn onClick={handleClose} aria-label="Close copilot">
-                  ✕
-                </CloseBtn>
-              </PanelHeader>
-
-              {/* Context pill */}
-              <ContextPill>
-                📍 Viewing: {pageLabel}{selectedWardId ? ` · ${selectedWardId}` : ''}
-              </ContextPill>
-
-              {/* Messages */}
-              <ChatArea>
-                {messages.map((msg) => {
-                  if (msg.role === 'proactive') {
-                    return (
-                      <BubbleWrapper key={msg.id} $isUser={false}>
-                        <ProactiveBubble $isUser={false}>
-                          {renderMarkdown(msg.content)}
-                        </ProactiveBubble>
-                        <TimestampLabel>{formatTime(msg.timestamp)}</TimestampLabel>
-                      </BubbleWrapper>
-                    );
-                  }
-                  const isUser = msg.role === 'user';
-                  return (
-                    <BubbleWrapper key={msg.id} $isUser={isUser}>
-                      <Bubble $isUser={isUser}>
-                        {renderMarkdown(msg.content)}
-                      </Bubble>
-                      <TimestampLabel>{formatTime(msg.timestamp)}</TimestampLabel>
-                    </BubbleWrapper>
-                  );
-                })}
-
-                {/* Loading dots */}
-                {isLoading && (
-                  <BubbleWrapper $isUser={false}>
-                    <LoadingBubble $isUser={false}>
-                      <Dot $i={0} />
-                      <Dot $i={1} />
-                      <Dot $i={2} />
-                    </LoadingBubble>
-                  </BubbleWrapper>
-                )}
-
-                <div ref={chatBottomRef} />
-              </ChatArea>
-
-              {/* Quick prompts */}
-              <QuickPromptsWrapper>
-                {quickPrompts.map((prompt) => (
-                  <Chip
-                    key={prompt}
-                    onClick={() => handleChipClick(prompt)}
-                    disabled={isLoading}
-                  >
-                    {prompt}
-                  </Chip>
-                ))}
-              </QuickPromptsWrapper>
-
-              {/* Input row */}
-              <InputRow>
-                <ChatInput
-                  ref={inputRef}
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={handleInputKeyDown}
-                  placeholder="Ask about wards, risks, interventions…"
-                  rows={1}
-                  disabled={isLoading}
-                />
-                <SendBtn
-                  onClick={handleSendClick}
-                  disabled={isLoading || !inputValue.trim()}
-                  aria-label="Send message"
-                >
-                  ➤
-                </SendBtn>
-              </InputRow>
-            </Panel>
-          </>
+          <Panel role="dialog" aria-label="CUE assistant" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.3, ease: EASE.attack }} onKeyDown={(e) => e.key === 'Escape' && handleClose()}>
+            <Top>
+              <div><h2>Assistant</h2><p>{pageLabel}{selectedWardId ? `, ${selectedWardId.replace('Sector-', 'Ward ')}` : ''}</p></div>
+              <IconButton $ink onClick={handleClose} aria-label="Close assistant"><FiX size={20} /></IconButton>
+            </Top>
+            <Log aria-live="polite">
+              <div><IllustrativeTag ink>{GEMINI_API_KEY ? 'Answers use illustrative data' : 'Scripted replies, illustrative data'}</IllustrativeTag></div>
+              {messages.map((m) => <Msg key={m.id} $me={m.role === 'user'}>{renderMarkdown(m.content)}<time>{formatTime(m.timestamp)}</time></Msg>)}
+              {isLoading && <Msg><Dots role="status" aria-label="Thinking"><i /><i /><i /></Dots></Msg>}
+              <div ref={chatBottomRef} />
+            </Log>
+            <Prompts>{quickPrompts.map((p) => <button key={p} type="button" onClick={() => handleChipClick(p)} disabled={isLoading}>{p}</button>)}</Prompts>
+            <Row>
+              <textarea ref={inputRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleInputKeyDown} placeholder="Ask about a ward" aria-label="Message" rows={1} disabled={isLoading} />
+              <button type="button" className="go" onClick={handleSendClick} disabled={isLoading || !inputValue.trim()} aria-label="Send message"><FiSend size={18} /></button>
+            </Row>
+          </Panel>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 }
 

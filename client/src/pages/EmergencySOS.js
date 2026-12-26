@@ -1,301 +1,41 @@
 import React, { useState } from 'react';
-import styled, { keyframes } from 'styled-components';
-import { motion, AnimatePresence } from 'framer-motion';
+import styled from 'styled-components';
+import { FiPhone } from 'react-icons/fi';
 import { hospitalData } from '../data/unifiedHealthData';
 import CommunityLayout from '../components/layout/CommunityLayout';
-import CommunityHeader from '../components/common/CommunityHeader';
+import { C } from '../cue/tokens';
+import { savedWard } from '../cue/Form';
+import { Button, Dialog, IllustrativeTag } from '../cue/ui';
+import { wardNo } from '../cue/map/wardModel';
 
-const pulseRed = keyframes`
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7), 0 0 40px rgba(239,68,68,0.3); }
-  50% { box-shadow: 0 0 0 20px rgba(239,68,68,0), 0 0 60px rgba(239,68,68,0.5); }
-`;
-
-const PageContainer = styled.div`
-  padding: 2rem 5%;
-  max-width: 1200px;
-  margin: 0 auto;
-  min-height: calc(100vh - 70px);
-  display: flex;
-  flex-direction: column;
-  background-color: #0d0f14;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 20px 20px;
-`;
-
-
-
-const SOSArea = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  margin-bottom: 3rem;
-`;
-
-const SOSButton = styled(motion.button)`
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #EF4444, #dc2626);
-  border: 6px solid rgba(239,68,68,0.2);
-  color: white;
-  font-size: 2rem;
-  font-weight: 900;
-  letter-spacing: 2px;
-  cursor: pointer;
-  animation: ${pulseRed} 2.5s ease-in-out infinite;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  flex-shrink: 0;
-  box-shadow: 0 10px 30px rgba(239,68,68,0.4);
-`;
-
-const SOSLabel = styled.div`
-  font-size: 1.1rem;
-  font-weight: 800;
-  color: #ef4444;
-  text-align: center;
-`;
-
-const ConfirmModal = styled(motion.div)`
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-  padding: 1.5rem;
-`;
-
-const ConfirmBox = styled(motion.div)`
-  background: rgba(30,33,40,0.9);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 20px;
-  padding: 2.5rem;
-  max-width: 380px;
-  width: 100%;
-  text-align: center;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-`;
-
-const ConfirmTitle = styled.h2`
-  font-size: 1.4rem;
-  font-weight: 900;
-  color: #ffffff;
-  margin: 0 0 0.75rem;
-`;
-
-const ConfirmSub = styled.p`
-  font-size: 1rem;
-  color: #94a3b8;
-  margin-bottom: 1.75rem;
-  line-height: 1.5;
-`;
-
-const ConfirmBtnRow = styled.div`
-  display: flex;
-  gap: 1rem;
-`;
-
-const YesBtn = styled.button`
-  flex: 1;
-  background: #EF4444;
-  border: none;
-  border-radius: 12px;
-  padding: 1rem;
-  color: white;
-  font-weight: 800;
-  font-size: 1rem;
-  cursor: pointer;
-`;
-
-const NoBtn = styled.button`
-  flex: 1;
-  background: #1e2128;
-  border: 1px solid #2d313a;
-  border-radius: 12px;
-  padding: 1rem;
-  color: #e2e8f0;
-  font-weight: 800;
-  font-size: 1rem;
-  cursor: pointer;
-`;
-
-const ResponseCard = styled(motion.div)`
-  background: rgba(30,33,40,0.6);
-  backdrop-filter: blur(12px);
-  border: 2px solid #00d4aa;
-  border-radius: 20px;
-  padding: 2rem;
-  width: 100%;
-  box-shadow: 0 20px 40px rgba(0, 212, 170, 0.2);
-  margin-bottom: 2rem;
-`;
-
-const ResponseTitle = styled.div`
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: #00d4aa;
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-`;
-
-const ResponseRow = styled.div`
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid #1e2128;
-
-  &:last-child {
-    border-bottom: none;
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
-`;
-
-const RowIcon = styled.div`font-size: 1.5rem; flex-shrink: 0;`;
-const RowContent = styled.div``;
-const RowLabel = styled.div`font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #9ca3af; margin-bottom: 0.2rem;`;
-const RowValue = styled.div`font-size: 1rem; color: #ffffff; font-weight: 700;`;
-
-const QuickActions = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-`;
-
-const ActionCard = styled(motion.div)`
-  background: rgba(30,33,40,0.6);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.05);
-  border-radius: 16px;
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-
-  &:hover {
-    border-color: #ef4444;
-    box-shadow: 0 15px 40px rgba(239,68,68,0.2);
-  }
-`;
-
-const ActionIcon = styled.div`font-size: 1.8rem;`;
-const ActionBody = styled.div``;
-const ActionTitle = styled.div`font-size: 1rem; font-weight: 800; color: #ffffff;`;
-const ActionSub = styled.div`font-size: 0.85rem; color: #94a3b8;`;
-
-const nearestHospital = hospitalData['yashwant'] || { name: 'Yashwantrao Chavan Hospital', general: { available: 5 }, pediatric: { available: 2 }, icu: { available: 1 } };
+const nearestHospital = hospitalData.yashwant || { name: 'Yashwantrao Chavan Hospital', general: { available: 5 }, pediatric: { available: 2 }, icu: { available: 1 } };
 const availableBeds = nearestHospital.general.available + nearestHospital.pediatric.available;
 const icuAvailable = nearestHospital.icu.available;
 
-export default function EmergencySOS() {
-  const [step, setStep] = useState('idle');
+const Call = styled.a`display: flex; align-items: center; justify-content: space-between; gap: 24px; background: ${C.redDeep}; color: #fff; text-decoration: none; padding: clamp(36px, 9vh, 96px) 28px; transition: background 160ms; &:hover { background: #a01b15; } &:active span { transform: translateY(3px); } span { display: block; font-size: clamp(76px, 19vw, 300px); font-weight: 900; letter-spacing: -0.075em; line-height: .78; transition: transform 90ms; } p { font-size: clamp(18px, 2vw, 26px); font-weight: 700; margin-top: 28px; line-height: 1.3; } svg { width: clamp(48px, 10vw, 150px); height: auto; flex: none; } @media (max-width: 640px) { padding: 36px 16px; }`;
+const Demo = styled.section`padding: 36px 28px 44px; max-width: 900px; h2 { font-size: clamp(28px, 4vw, 52px); font-weight: 900; letter-spacing: -0.055em; line-height: .98; margin: 14px 0 12px; } p { font-size: 17px; line-height: 1.5; max-width: 54ch; margin-bottom: 22px; } dl { margin: 24px 0; } dl div { border-top: 1px solid ${C.line}; padding: 14px 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 20px; } dt { font-size: 15px; font-weight: 600; color: ${C.grey}; } dd { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; } @media (max-width: 640px) { padding: 28px 16px 36px; dl div { grid-template-columns: minmax(0, 1fr); } }`;
 
+export default function EmergencySOS() {
+  const [step, setStep] = useState('idle'); const ward = wardNo(savedWard());
   return (
     <CommunityLayout>
-      <PageContainer>
-        <CommunityHeader
-          title="Emergency SOS"
-          subtitle="One tap connects you to the nearest hospital and dispatches help immediately."
-        />
-
-        {step === 'idle' && (
-          <SOSArea>
-            <SOSButton onClick={() => setStep('confirm')} whileTap={{ scale: 0.95 }}>
-              <span>SOS</span>
-            </SOSButton>
-            <SOSLabel>Tap to send emergency alert</SOSLabel>
-          </SOSArea>
+      <h1 className="sr-only">Emergency</h1>
+      <Call href="tel:108" aria-label="Call 108, the national ambulance service"><div><span>108</span><p>Tap to call an ambulance. Free, day and night.</p></div><FiPhone aria-hidden="true" /></Call>
+      <Demo aria-live="polite">
+        <IllustrativeTag>Demo only, nothing is sent</IllustrativeTag>
+        {step !== 'sent' ? (
+          <><h2>One tap to alert a hospital</h2><p>A finished version would share your location and health profile with the nearest hospital. This one shows how it would look.</p><Button $v="line" onClick={() => setStep('confirm')}>Try the demo alert</Button></>
+        ) : (
+          <>
+            <h2>No alert was sent</h2><p>In a finished version, you would see this. In a real emergency, call 108.</p>
+            <dl><div><dt>Your location</dt><dd>{ward}, Solapur</dd></div><div><dt>Nearest hospital</dt><dd>{nearestHospital.name}, 1.2 km</dd></div><div><dt>Free beds</dt><dd>{availableBeds} general, {icuAvailable} ICU</dd></div><div><dt>Ambulance</dt><dd>Unit 07, 8 minutes away</dd></div></dl>
+            <Button $v="line" onClick={() => setStep('idle')}>Start again</Button>
+          </>
         )}
-
-        {step === 'sent' && (
-          <ResponseCard initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-            <ResponseTitle>✅ EMERGENCY ALERT SENT</ResponseTitle>
-
-            <ResponseRow>
-              <RowIcon>📍</RowIcon>
-              <RowContent>
-                <RowLabel>Your Location</RowLabel>
-                <RowValue>Sector-12, Solapur</RowValue>
-              </RowContent>
-            </ResponseRow>
-
-            <ResponseRow>
-              <RowIcon>🏥</RowIcon>
-              <RowContent>
-                <RowLabel>Nearest Hospital</RowLabel>
-                <RowValue>{nearestHospital.name} — 1.2 km</RowValue>
-                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                  Available beds: {availableBeds} | ICU: {icuAvailable}
-                </div>
-              </RowContent>
-            </ResponseRow>
-
-            <ResponseRow>
-              <RowIcon>🚑</RowIcon>
-              <RowContent>
-                <RowLabel>Ambulance Dispatched</RowLabel>
-                <RowValue>Unit 07 — ETA: 8 minutes</RowValue>
-              </RowContent>
-            </ResponseRow>
-
-            <ResponseRow>
-              <RowIcon>📞</RowIcon>
-              <RowContent>
-                <RowLabel>Emergency Helpline</RowLabel>
-                <RowValue style={{ color: '#EF4444', fontSize: '1.2rem', fontWeight: 900 }}>108</RowValue>
-              </RowContent>
-            </ResponseRow>
-          </ResponseCard>
-        )}
-
-        <QuickActions>
-          <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Quick Actions</div>
-          <ActionCard whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-            <ActionIcon>📞</ActionIcon>
-            <ActionBody>
-              <ActionTitle>Call 108 — National Ambulance</ActionTitle>
-              <ActionSub>Free emergency ambulance service, 24/7</ActionSub>
-            </ActionBody>
-          </ActionCard>
-          <ActionCard whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-            <ActionIcon>🏥</ActionIcon>
-            <ActionBody>
-              <ActionTitle>Call {nearestHospital.name}</ActionTitle>
-              <ActionSub>1.2 km away · {availableBeds} beds available</ActionSub>
-            </ActionBody>
-          </ActionCard>
-        </QuickActions>
-
-        <AnimatePresence>
-          {step === 'confirm' && (
-            <ConfirmModal initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <ConfirmBox initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}>
-                <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🚨</div>
-                <ConfirmTitle>Send Emergency Alert?</ConfirmTitle>
-                <ConfirmSub>This will share your location and health profile with {nearestHospital.name} and dispatch an ambulance.</ConfirmSub>
-                <ConfirmBtnRow>
-                  <NoBtn onClick={() => setStep('idle')}>Cancel</NoBtn>
-                  <YesBtn onClick={() => setStep('sent')}>Yes, Send!</YesBtn>
-                </ConfirmBtnRow>
-              </ConfirmBox>
-            </ConfirmModal>
-          )}
-        </AnimatePresence>
-      </PageContainer>
+      </Demo>
+      <Dialog open={step === 'confirm'} onClose={() => setStep('idle')} title="Send a demo alert?" width={480}>
+        <div style={{ padding: '20px 24px 26px' }}><p style={{ fontSize: 17, lineHeight: 1.5, marginBottom: 22 }}>This is practice. It does not contact {nearestHospital.name} or call an ambulance.</p><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><Button data-autofocus onClick={() => setStep('sent')}>Send demo alert</Button><Button $v="line" onClick={() => setStep('idle')}>Cancel</Button></div></div>
+      </Dialog>
     </CommunityLayout>
   );
 }

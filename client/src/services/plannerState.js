@@ -21,7 +21,7 @@ const contributorLines = (contributors = []) =>
   contributors.map((item) => `${item.source}: ${item.note}`);
 
 const toTrendLabel = (trend) => {
-  if (trend === 'OUTBREAK') return '⚠ Outbreak Alert';
+  if (trend === 'OUTBREAK') return 'Outbreak alert';
   if (trend === 'RISING') return 'Rising ↑';
   return 'Stable →';
 };
@@ -370,6 +370,30 @@ export const SECTOR_DATA = {
       containmentProbability: 78,
       description: 'Market drain cleanup + fogging projects HRI reduction from 73 → 43 within 5 days. Transmission chain disruption likely if market-zone vector density is reduced by 85%.' 
     }
+  },
+  // Was missing, so lookups fell back to Sector-03. Figures match wardData['Sector-04'].
+  'sector-04': {
+    name: 'Sector-04', label: 'Hotgi Road',
+    hri: 67, hriMax: 100, severity: 'HIGH',
+    disease: 'Dengue', cases: 12, trend: 'RISING', outbreakProbability: 35,
+    contributors: [
+      { source: 'Hospital HMS Cases',     icon: '', score: 2.2, max: 3.2, color: '#4da6ff', note: '12 dengue cases, rising' },
+      { source: 'ASHA Field Surveys',     icon: '', score: 1.7, max: 2.8, color: '#f5a623', note: '4 of 14 visited households flagged' },
+      { source: 'NASA Satellite Signals', icon: '', score: 1.5, max: 2.0, color: '#00d4aa', note: 'Surface temperature 44.1°C' },
+      { source: 'Community Reports',      icon: '', score: 1.0, max: 1.4, color: '#2dd48a', note: '15 community reports' },
+      { source: 'Weather & Environment',  icon: '', score: 0.4, max: 0.6, color: '#b48aff', note: 'Warm and humid' }
+    ],
+    primaryRiskDrivers: [
+      '12 dengue cases reported and rising',
+      '15 community reports, including 5 of stagnant water and 4 of open drains',
+      '4 households flagged by ASHA workers, 8 reporting symptoms'
+    ],
+    interventions: [
+      { name: 'Drain Cleanup and Source Reduction', hriReduction: 13, caseReductionPct: 35, tag: 'RECOMMENDED FROM ALERT', description: 'Clear open drains and remove stagnant water along Hotgi Road.', executionSteps: ['Map reported drains and standing water', 'Send desilting teams', 'Remove standing water', 'Check flow after 48 hours'], effort: 'High', costCategory: 'Infrastructure' },
+      { name: 'Targeted Fogging', hriReduction: 12, caseReductionPct: 30, tag: 'RECOMMENDED FROM ALERT', description: 'Fog residential lanes around reported cases.', executionSteps: ['Fog lanes around reported cases', 'Work at peak mosquito hours', 'Repeat for 3 to 4 days', 'Review new cases'], effort: 'Moderate', costCategory: 'Municipal' },
+      { name: 'ASHA Worker Mobilization', hriReduction: 10, caseReductionPct: 20, tag: null, description: 'Increase household visits in flagged clusters.', executionSteps: ['Visit flagged households daily', 'Record fever and joint pain', 'Report new cases early', 'Escalate critical cases'], effort: 'Moderate', costCategory: 'Workforce' }
+    ],
+    expectedImpact: { hriAfter: 32, timelineDays: 7, caseReduction: 64, containmentProbability: 78, description: 'All three actions together project HRI from 67 to 32 over 7 days.' }
   },
   'sector-07': {
     name: 'Sector-07',

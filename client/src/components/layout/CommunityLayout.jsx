@@ -1,91 +1,27 @@
 import React from 'react';
 import styled from 'styled-components';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { FiHome, FiMessageSquare, FiHeart, FiUsers, FiUser } from 'react-icons/fi';
+import { C } from '../../cue/tokens';
+import Logo from '../../cue/Logo';
 
-const PageWrapper = styled.div`
-  min-height: 100vh;
-  background: #0a0c10;
-  color: #e2e8f0;
-  font-family: 'Nunito', 'Inter', system-ui, sans-serif;
-  padding-bottom: 70px;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-`;
+const Wrap = styled.div`min-height: 100%; background: ${C.cream}; color: ${C.ink}; padding-bottom: 88px; @media (min-width: 801px) { padding-bottom: 40px; }`;
+const Bar = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 64px; padding: 0 28px; border-bottom: 1px solid ${C.line}; background: ${C.cream}; position: sticky; top: 0; z-index: 90; > a:last-child { font-size: 14px; font-weight: 700; color: ${C.ink}; padding: 12px 0; text-underline-offset: 4px; } @media (max-width: 800px) { padding: 0 16px; }`;
+const Nav = styled.nav`
+  display: flex; a { min-height: 44px; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; color: ${C.ink}; text-decoration: none; transition: background 140ms, color 140ms; svg { width: 18px; height: 18px; } } a:hover { background: ${C.cream2}; } a.active { background: ${C.ink}; color: ${C.cream}; svg { color: ${C.orange}; } }
+  @media (max-width: 800px) { position: fixed; left: 0; right: 0; bottom: 0; background: ${C.cream}; border-top: 2px solid ${C.ink}; padding-bottom: env(safe-area-inset-bottom); z-index: 100; a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; min-height: 62px; padding: 0 2px; font-size: 12px; svg { width: 21px; height: 21px; } } }`;
 
-const NavContainer = styled.nav`
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  background: #111318;
-  border-top: 1px solid #1e2128;
-  display: flex;
-  justify-content: center;
-  gap: 2rem;
-  padding: 0.5rem 0;
-  padding-bottom: env(safe-area-inset-bottom, 0.5rem);
-  z-index: 1000;
-  box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
-`;
-
-const NavItem = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-  color: ${props => props.$active ? '#00d4aa' : '#64748b'};
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-  padding: 0.5rem 1rem;
-  border-radius: 12px;
-  
-  &:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  svg {
-    font-size: 1.6rem;
-    stroke-width: ${props => props.$active ? '2.5' : '2'};
-  }
-`;
+const ITEMS = [['Home', FiHome, '/community'], ['Report', FiMessageSquare, '/community-sanitation'], ['Health', FiHeart, '/community-symptoms'], ['Wards', FiUsers, '/leaderboard'], ['Profile', FiUser, '/health-passport']];
 
 export default function CommunityLayout({ children }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const navItems = [
-    { label: 'Home', icon: FiHome, path: '/community' },
-    { label: 'Report', icon: FiMessageSquare, path: '/community-sanitation' },
-    { label: 'Health', icon: FiHeart, path: '/community-symptoms' },
-    { label: 'Community', icon: FiUsers, path: '/leaderboard' },
-    { label: 'Profile', icon: FiUser, path: '/health-passport' },
-  ];
-
   return (
-    <PageWrapper>
+    <Wrap>
+      <Bar>
+        <Link to="/" aria-label="CUE home"><Logo height={24} /></Link>
+        <Nav aria-label="Community">{ITEMS.map(([t, I, to]) => <NavLink key={to} to={to} end={to === '/community'}><I aria-hidden="true" />{t}</NavLink>)}</Nav>
+        <Link to="/">Change role</Link>
+      </Bar>
       {children}
-      <NavContainer>
-        {navItems.map(item => {
-          const isActuallyActive = item.path === '/community' 
-            ? location.pathname === '/community'
-            : location.pathname.startsWith(item.path);
-
-          return (
-            <NavItem 
-              key={item.label} 
-              $active={isActuallyActive}
-              onClick={() => navigate(item.path)}
-            >
-              <item.icon />
-              <span>{item.label}</span>
-            </NavItem>
-          );
-        })}
-      </NavContainer>
-    </PageWrapper>
+    </Wrap>
   );
 }
