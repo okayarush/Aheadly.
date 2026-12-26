@@ -14,6 +14,16 @@ export default function Logo({ height = 28, color = C.ink, title = 'CUE' }) {
   );
 }
 
+// The logo with its tagline underneath. Text takes the colour of its surroundings.
+export function LogoWithTagline({ height = 22, color = 'currentColor', size = 10.5 }) {
+  return (
+    <span style={{ display: 'inline-block' }}>
+      <Logo height={height} color={color} />
+      <span style={{ display: 'block', marginTop: 6, fontSize: size, lineHeight: 1.2, fontWeight: 500, letterSpacing: 0, whiteSpace: 'nowrap', color, opacity: 0.78 }}>Made in the world of <b style={{ fontWeight: 700 }}>ARVA</b></span>
+    </span>
+  );
+}
+
 export function MadeByArva({ color = C.grey }) {
   return (
     <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color }}>

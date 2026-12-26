@@ -67,7 +67,7 @@ function ReportPins({ all, field }) {
   }));
   return shown.map((r) => (
     <Marker key={r.id} position={[r.latitude, r.longitude]} icon={issueIcon[r.issue_type] || issueIcon['Uncollected Garbage']} alt={r.issue_type}>
-      <Popup minWidth={240} autoPanPaddingTopLeft={[60, 84]} autoPanPaddingBottomRight={[20, 30]}><div style={{ padding: 16 }}><Micro>{r.isMock ? 'Illustrative report' : r.source === 'telegram' ? 'Telegram bot report' : 'Community report'}</Micro>
+      <Popup minWidth={240} autoPanPaddingTopLeft={[60, 84]} autoPanPaddingBottomRight={[20, 30]}><div style={{ padding: 16 }}><Micro data-fine={r.isMock ? '' : undefined}>{r.isMock ? 'Illustrative report' : r.source === 'telegram' ? 'Telegram bot report' : 'Community report'}</Micro>
         <h4 style={{ fontSize: 17, margin: '4px 0 2px' }}>{r.issue_type}</h4><div style={{ color: T.grey, fontSize: 13 }}>{wardNo(r.sector)}</div>
         <div style={{ fontSize: 13, marginTop: 10 }}>{HEALTH_CONTEXT[r.issue_type] || 'This issue needs municipal attention.'}</div></div></Popup>
     </Marker>
@@ -142,7 +142,7 @@ function WardPanel({ id, layer, tables, onLayer, onPreview, onBack, onCaseLog, o
         <motion.div {...rise(1)}>
           <Score><b>{w.hri}</b><span>out of 100</span><RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge></Score>
           <RiskScale key={id} value={w.hri} level={w.level} />
-          <p style={{ marginTop: 32 }}><b style={{ fontWeight: 600 }}>Health Risk Index.</b> {w.hri >= 65 ? 'Above the response threshold, so this ward needs a response.' : 'Below the response threshold. Continue routine monitoring.'} Illustrative.</p>
+          <p style={{ marginTop: 32 }}><b style={{ fontWeight: 600 }}>Health Risk Index.</b> {w.hri >= 65 ? 'Above the response threshold, so this ward needs a response.' : 'Below the response threshold. Continue routine monitoring.'}<span data-fine> Illustrative.</span></p>
         </motion.div>
         <Block as={motion.section} {...rise(2)}>
           <h3>Current indicators</h3>
@@ -162,8 +162,8 @@ function WardPanel({ id, layer, tables, onLayer, onPreview, onBack, onCaseLog, o
         </Block>
         <Block as={motion.section} {...rise(3)}>
           <h3>Recommended interventions</h3>
-          <Steps>{recs.slice(0, 3).map((a) => { const I = actionIcon(a.name); return <li key={a.id}><i><I size={20} aria-hidden="true" /></i><b>{a.title}</b><em>{a.hriReduction ? `−${a.hriReduction} points` : ''}</em><span>{a.lead || 'Lead department not yet specified'}</span></li>; })}</Steps>
-          <p style={{ color: T.grey, fontSize: 13, marginTop: 10 }}>Points show the projected change in the Health Risk Index, an untested planning assumption. Evidence and resources are in intervention planning.</p>
+          <Steps>{recs.slice(0, 3).map((a) => { const I = actionIcon(a.name); return <li key={a.id}><i><I size={20} aria-hidden="true" /></i><b>{a.title}</b><em>{a.hriReduction ? `−${a.hriReduction} points` : ''}</em><span>{a.lead || <span data-fine>Lead department not yet specified</span>}</span></li>; })}</Steps>
+          <p style={{ color: T.grey, fontSize: 13, marginTop: 10 }}>Points show the projected change in the Health Risk Index<span data-fine>, an untested planning assumption</span>. Evidence and resources are in intervention planning.</p>
         </Block>
         {v && <Block as={motion.section} {...rise(4)}><h3>Population vulnerability</h3><MetricGrid $min="145px"><Metric k="vuln" Icon={VULN_ICON.vuln} value={v.vulnerability_multiplier.toFixed(2)} /><Metric k="vacc" Icon={VULN_ICON.vacc} value={v.vaccination_coverage} /><Metric k="elderly" Icon={VULN_ICON.elderly} value={v.elderly_percent} /><Metric k="comorbid" Icon={VULN_ICON.comorbid} value={v.comorbidity_burden} /></MetricGrid></Block>}
       </Pad>
@@ -333,7 +333,7 @@ const DigitalTwin = () => {
 
   const queue = (id) => { const p = profileOf(id); if (p) { plannerQueue.add(p); setQueued((q) => [...q, id]); } };
   const all = useMemo(() => [...community, ...telegram], [community, telegram]); const info = LAYERS[layer];
-  const legend = (cls) => <Key className={cls}><b>{info.name}</b><small>{info.src}</small><ul>{info.legend.map(([l, t]) => <li key={t}><i style={{ background: RISK[l].color }} />{t}</li>)}{(layer === 'hri' || layer === 'disease') && <li><span className="h" aria-hidden="true">H</span>Hospital, when zoomed in</li>}</ul></Key>;
+  const legend = (cls) => <Key className={cls}><b>{info.name}</b><small data-fine={/illustrative|sample/i.test(info.src) ? '' : undefined}>{info.src}</small><ul>{info.legend.map(([l, t]) => <li key={t}><i style={{ background: RISK[l].color }} />{t}</li>)}{(layer === 'hri' || layer === 'disease') && <li><span className="h" aria-hidden="true">H</span>Hospital, when zoomed in</li>}</ul></Key>;
   const table = view === 'table'; const panel = !table || !!ward; const right = !small && panel ? SIDE + GAP : GAP;
   const sheet = snap === 'peek' ? 150 : Math.round(height * 0.44);
   const insets = small ? { left: 14, top: 130, right: 14, bottom: Math.min(sheet, height * 0.44) + 24 } : { left: NAV_W + GAP + 8, top: 74, right: right + 58, bottom: 34 };

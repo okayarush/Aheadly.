@@ -32,6 +32,7 @@ const Head = styled.div`display: flex; align-items: center; gap: 16px; margin: 2
 const Two = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; animation: cueRise 380ms cubic-bezier(.2,.8,.2,1) backwards; @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); }`;
 const Defs = styled.dl`display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 11px 16px; font-size: 14px; line-height: 1.5; align-content: start; dt { color: ${T.grey}; } @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); gap: 2px; dd { margin-bottom: 10px; } }`;
 const Flow = styled.ol`list-style: none; display: flex; flex-wrap: wrap; gap: 8px; li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; } li span { padding: 8px 13px; border-radius: 11px; background: ${T.fill}; } li + li::before { content: ''; width: 7px; height: 7px; border: solid ${T.grey}; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }`;
+const planned = (v) => (/^(a )?planned/i.test(v) ? '' : undefined);
 const OUT_ICON = [TbActivityHeartbeat, TbFlag, TbFileText, TbTrendingUp, TbSpeakerphone];
 const STATUS = { asha: 'Not connected', hms: 'Not connected', nasa: 'In use, saved files', community: 'In use', govt: 'Planned', weather: 'Planned' };
 
@@ -40,13 +41,13 @@ export default function DataSources() {
   const { Processing, ...facts } = s.m; const steps = Processing.split(', ').map((x) => x.replace(/^./, (c) => c.toUpperCase()));
   return (
     <>
-      <PageHead><h1>Data sources</h1><p>The six inputs proposed for the Health Risk Index, their connection status and sample records.</p></PageHead>
-      <Section><Panel id="source"><header><h2>Proposed inputs, by weight</h2><span style={{ fontSize: 14, color: T.grey }}>Select an input. Striped inputs are not connected yet.</span></header><div className="in">
+      <PageHead><h1>Data sources</h1><p>The six inputs <span data-fine>proposed </span>for the Health Risk Index<span data-fine>, their connection status and sample records</span>.</p></PageHead>
+      <Section><Panel id="source"><header><h2><span data-fine>Proposed inputs, by weight</span><span data-only-present>Inputs, by weight</span></h2><span style={{ fontSize: 14, color: T.grey }}>Select an input.<span data-fine> Striped inputs are not connected yet.</span></span></header><div className="in">
         <Composition items={SOURCES.map((x) => ({ id: x.id, name: x.t, w: x.w, live: STATUS[x.id].startsWith('In use') }))} value={id} onChange={setId} label="Data sources by proposed weight" />
         <div aria-live="polite"><Head><div className="i"><Icon size={30} aria-hidden="true" /></div><div><h3>{s.t}</h3><p>{s.d}</p></div><IllustrativeTag>{STATUS[s.id]}</IllustrativeTag></Head></div>
         <Two key={id}>
-          <Defs><dt>Status today</dt><dd>{s.demo}</dd>{Object.entries(facts).map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</Defs>
-          <div style={{ minWidth: 0 }}><h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Sample records ({s.id === 'nasa' ? 'from the saved ward files' : 'illustrative'})</h3>
+          <Defs><dt data-fine>Status today</dt><dd data-fine>{s.demo}</dd>{Object.entries(facts).map(([k, v]) => <React.Fragment key={k}><dt data-fine={planned(v)}>{k}</dt><dd data-fine={planned(v)}>{v}</dd></React.Fragment>)}</Defs>
+          <div style={{ minWidth: 0 }}><h3 style={{ fontSize: 14, margin: '0 0 8px' }}><span data-fine>Sample records ({s.id === 'nasa' ? 'from the saved ward files' : 'illustrative'})</span><span data-only-present>Records</span></h3>
             <TableWrap tabIndex={0} role="region" aria-label={`Sample records for ${s.t}`}><table><thead><tr>{s.h.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{s.r.map((r) => <tr key={r.join()}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table></TableWrap></div>
           <div style={{ gridColumn: '1 / -1' }}><h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Processing steps</h3><Flow>{steps.map((x) => <li key={x}><span>{x}</span></li>)}</Flow></div>
         </Two>

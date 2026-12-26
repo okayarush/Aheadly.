@@ -4,6 +4,7 @@ import { FiCheck, FiMap } from 'react-icons/fi';
 import { C } from './tokens';
 import { T } from './theme';
 import { BASIS, METRICS } from './metrics';
+import { usePresent } from './present';
 
 export const MetricGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(${(p) => p.$min || '200px'}, 1fr)); gap: var(--t-grid-gap, 1px); background: var(--t-grid-bg, ${C.line}); border: var(--t-grid-border, 1px solid ${C.line}); border-radius: 4px; overflow: var(--t-grid-of, hidden);`;
 const Box = styled.div`box-shadow: var(--t-card-shadow, none); background: var(--t-tile, #fff); border-radius: var(--t-tile-r, 0); padding: 12px 14px; min-width: 0; .l { font-size: 13px; font-weight: 600; color: ${T.grey}; line-height: 1.35; } .v { font-size: ${(p) => (p.$lg ? '34px' : 'var(--t-metric, 18px)')}; letter-spacing: -.02em; font-weight: 650; line-height: 1.3; margin-top: 2px; font-variant-numeric: tabular-nums; } .v small { font-size: 13px; font-weight: 400; color: ${T.grey}; } .n { font-size: 13px; line-height: 1.45; margin-top: 2px; }
@@ -17,7 +18,7 @@ const Box = styled.div`box-shadow: var(--t-card-shadow, none); background: var(-
 // a tile that merely appears or scrolls under a still mouse does not.
 // Label, value with unit, what the value means, and its basis and period. The definition opens in place.
 export default function Metric({ k, value, note, name, unit, large, art, wide, Icon, extra, map, children }) {
-  const m = METRICS[k]; const wait = useRef(0); const over = useRef(false);
+  const m = METRICS[k]; const plain = usePresent() && m.basis === 'Illustrative'; const wait = useRef(0); const over = useRef(false);
   const leave = () => { clearTimeout(wait.current); wait.current = 0; if (over.current) { over.current = false; map.preview(null); } };
   useEffect(() => () => clearTimeout(wait.current), []);
   const hover = map && map.preview ? { onPointerMove: (e) => { if (e.pointerType !== 'mouse' || wait.current) return; wait.current = setTimeout(() => { over.current = true; map.preview(true); }, 140); }, onPointerLeave: leave } : {};
@@ -31,7 +32,7 @@ export default function Metric({ k, value, note, name, unit, large, art, wide, I
       {!wide && note && <div className="n">{note}</div>}
       {children}
       {map && <button type="button" className="show" aria-pressed={map.on} aria-label={map.aria || `Show ${map.name} on map`} onClick={map.toggle}>{map.on ? <FiCheck size={14} aria-hidden="true" /> : <FiMap size={14} aria-hidden="true" />}{map.on ? map.done || 'Shown on map' : map.label || 'Show on map'}</button>}
-      <details><summary>{m.basis}. {m.period}</summary><p>{m.def}</p>{extra && <p>{extra}</p>}<p>Source: {m.source}. {m.basis}: {BASIS[m.basis].toLowerCase()}.</p></details>
+      <details><summary>{plain ? 'About this figure' : `${m.basis}. ${m.period}`}</summary><p>{m.def}</p>{extra && <p>{extra}</p>}<p data-fine={plain ? '' : undefined}>Source: {m.source}. {m.basis}: {BASIS[m.basis].toLowerCase()}.</p></details>
     </Box>
   );
 }

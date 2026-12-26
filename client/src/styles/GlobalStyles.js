@@ -42,6 +42,9 @@ const GlobalStyles = createGlobalStyle`
 
   ${glassVars}
   .only-print { display: none; }
+  /* Demo mode, see cue/present.js */
+  html:not([data-present]) [data-only-present] { display: none; } @media print { html [data-only-present] { display: none; } }
+  @media screen { html[data-present] [data-fine], html[data-present] dt:has(+ dd > [data-none]), html[data-present] dd:has(> [data-none]) { display: none !important; } }
   @media print {
     html, body, #root { height: auto !important; min-height: 0 !important; } .only-print { display: inline; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

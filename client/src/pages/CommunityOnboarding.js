@@ -56,7 +56,7 @@ export default function CommunityOnboarding() {
     <CommunityLayout>
       <PageHead><h1>Residents’ portal</h1><p>Services for {userProfile.name.trim().split(' ')[0]} in {wardName(w.id)}.</p></PageHead>
       <Section>
-        <Mine as="div"><WardShape id={w.id} color={RISK[w.level].color} size={176} /><div className="m"><div className="l">Health Risk Index, {w.no}</div><div className="v"><b>{w.hri}</b>out of 100<RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge></div><RiskScale value={w.hri} level={w.level} /><p className="p">Lower is better. This is an illustrative figure, not a live record.</p></div></Mine>
+        <Mine as="div"><WardShape id={w.id} color={RISK[w.level].color} size={176} /><div className="m"><div className="l">Health Risk Index, {w.no}</div><div className="v"><b>{w.hri}</b>out of 100<RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge></div><RiskScale value={w.hri} level={w.level} /><p className="p">Lower is better.<span data-fine> This is an illustrative figure, not a live record.</span></p></div></Mine>
         {hot && <Alert role="note"><TbAlertTriangle size={24} aria-hidden="true" /><span>Dengue risk in {w.no} is high. Empty and cover any standing water at home.</span><IllustrativeTag>Illustrative notice</IllustrativeTag></Alert>}
         <h2 style={{ margin: '30px 0 14px' }}>Services</h2>
         <Tiles>{SERVICES.map(([to, t, d, I]) => <Tile key={to} Icon={I} title={t} text={d} bad={to === '/sos'} onClick={() => navigate(to)} />)}</Tiles>

@@ -84,7 +84,7 @@ export default function SatelliteIntelligence() {
         <h2 style={{ marginBottom: 14 }}>How each index is calculated</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 12 }}>{INDICES.map(([a, b, f, d]) => { const I = INDEX_ICON[a]; return <Index as="article" key={a}><div className="t"><span className="i"><I size={24} aria-hidden="true" /></span><div><b>{a}</b>{b}</div></div><code>{f}</code><p>{d}</p></Index>; })}</div>
       </Section>
-      <Section>
+      <Section data-fine>
         <Split>
           <h2>Limitations</h2>
           <div>

@@ -12,6 +12,7 @@ import { Ring, StockBar } from '../cue/glass/gauges';
 import { Choice, Choices, Field, Input, Select, TextArea } from '../cue/Form';
 import { Lead, PageHead, Panel, Rows, Section, TableWrap } from '../cue/Page';
 import { Button, Dialog, IconButton, IllustrativeTag, RiskBadge, Skeleton } from '../cue/ui';
+import { isPresent } from '../cue/present';
 import { wardNo } from '../cue/map/wardModel';
 
 const Shell = styled.div`max-width: 1176px; margin: 0 auto; @media (max-width: 940px) { padding-bottom: 96px; }`;
@@ -63,7 +64,7 @@ const MEDICINES = [
 
 export default function HospitalApp() {
   const [done, setDone] = useState({}); // demo-only button feedback
-  const act = (key, text) => { setDone((p) => ({ ...p, [key]: true })); toast(text); };
+  const act = (key, text) => { setDone((p) => ({ ...p, [key]: true })); if (!isPresent()) toast(text); };
   const [activeTab, setActiveTab] = useState('Overview');
   const [depts, setDepts] = useState(INITIAL_DEPARTMENTS);
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
@@ -194,7 +195,7 @@ export default function HospitalApp() {
               </CaseForm>
             )}
             <TableWrap tabIndex={0} role="region" aria-label="Cases"><table><thead><tr>{['Time', 'Diagnosis', 'Department', 'Patient', 'Visit', 'Severity', 'Source', 'Notify city'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
-              {cases.map((c) => <tr key={c.id}><td>{c.time}</td><td><b>{c.code}</b></td><td>{c.dept}</td><td>{c.type}</td><td>{c.visit}</td><td><RiskBadge level={SEV[c.severity]}>{c.severity}</RiskBadge></td><td>{c.source === 'manual' ? 'You' : 'Sample'}</td><td><IconButton aria-label={`Flag ${c.code} for the city`} aria-pressed={!!done[c.id]} onClick={() => act(c.id, 'Flagged in this demo. The city was not told.')} style={done[c.id] ? { background: T.action } : undefined}>{done[c.id] ? <FiCheck size={20} /> : <FiFlag size={20} />}</IconButton></td></tr>)}
+              {cases.map((c) => <tr key={c.id}><td>{c.time}</td><td><b>{c.code}</b></td><td>{c.dept}</td><td>{c.type}</td><td>{c.visit}</td><td><RiskBadge level={SEV[c.severity]}>{c.severity}</RiskBadge></td><td>{c.source === 'manual' ? 'You' : <span data-fine>Sample</span>}</td><td><IconButton aria-label={`Flag ${c.code} for the city`} aria-pressed={!!done[c.id]} onClick={() => act(c.id, 'Flagged in this demo. The city was not told.')} style={done[c.id] ? { background: T.action } : undefined}>{done[c.id] ? <FiCheck size={20} /> : <FiFlag size={20} />}</IconButton></td></tr>)}
             </tbody></table></TableWrap>
           </Section>
           <Section><Panel><header><h2>This week</h2><IllustrativeTag>Illustrative counts</IllustrativeTag></header><div className="in"><Columns $h={240} $gap={18}>{WEEK.map(([t, v]) => <div key={t}><b>{v}</b><span style={{ margin: '2px 0 8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span><i className={v === 65 ? 'now' : ''} style={{ height: `${v}%` }} /></div>)}</Columns></div></Panel></Section>

@@ -16,5 +16,5 @@ const Wrap = styled.div`
   span { color: ${C.greyInk}; } @media (max-width: 640px) { padding: 8px 16px; }
 `;
 export default function PortalBanner({ portal = 'smc' }) {
-  return <Wrap><b>{PORTALS[portal] || PORTALS.smc}</b><span>Prototype. Figures are illustrative, not live city data.</span></Wrap>;
+  return <Wrap><b>{PORTALS[portal] || PORTALS.smc}</b><span data-fine>Prototype. Figures are illustrative, not live city data.</span></Wrap>;
 }

@@ -106,7 +106,7 @@ const FutureOverview = () => {
 
   return (
     <>
-      <PageHead><h1>Outbreak forecast</h1><p>Likelihood of an outbreak in each ward over the next 7 or 14 days. No forecasting model is running; all values are illustrative.</p></PageHead>
+      <PageHead><h1>Outbreak forecast</h1><p>Likelihood of an outbreak in each ward over the next 7 or 14 days.<span data-fine> No forecasting model is running; all values are illustrative.</span></p></PageHead>
       <Section>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <Segmented inset label="Disease" value={disease} onChange={setDisease} items={DISEASES.map(([k, t]) => { const I = DIS_ICON[k]; return [k, <><I className="ic" size={17} aria-hidden="true" />{t}</>]; })} />
@@ -146,8 +146,8 @@ const FutureOverview = () => {
           <Prep as="article" key={id}><div className="top"><WardShape id={id} color={RISK[bandOf(q)].color} size={88} /><div><h3>{wardName(id)}</h3><b>{q}%</b><p>Dengue likelihood. HRI today: {wardById[id].hri}</p></div></div>
             <ul aria-label="Recommended interventions">{recommendationsFor(id, tables).slice(0, 3).map((a) => { const I = actionIcon(a.name); return <li key={a.id}><I size={19} aria-hidden="true" />{a.title}</li>; })}</ul>{planBtn(id, 'line', true)}</Prep>); })}</First>
       </Section>
-      <Section><h2>Effect of an early response</h2><Lead style={{ marginBottom: 14 }}>One illustrative dengue outbreak in Ward 12, with a response on day 7 and without one.</Lead><ScenarioComparison /></Section>
-      <Section><h2>Forecast method</h2><Lead>The proposed model would combine surface temperature, vegetation, water stagnation and located community reports. It needs past case records for each ward before it can be trained and tested.</Lead></Section>
+      <Section><h2>Effect of an early response</h2><Lead style={{ marginBottom: 14 }}>One <span data-fine>illustrative </span>dengue outbreak in Ward 12, with a response on day 7 and without one.</Lead><ScenarioComparison /></Section>
+      <Section data-fine><h2>Forecast method</h2><Lead>The proposed model would combine surface temperature, vegetation, water stagnation and located community reports. It needs past case records for each ward before it can be trained and tested.</Lead></Section>
       <PlannerPill />
     </>
   );

@@ -115,7 +115,7 @@ async function ask(body) {
   ]);
   const messages = [
     { role: 'system', content: `${RULES}\n\nDATA\n${data}` }, ...history,
-    { role: 'user', content: `[Screen: ${text(body.page, 60) || 'unknown'}. Selected ward: ${text(body.ward, 60) || 'none'}. Write every field in ${language(question)}.]\n${question}` },
+    { role: 'user', content: `[Screen: ${text(body.page, 60) || 'unknown'}. Selected ward: ${text(body.ward, 60) || 'none'}. Write every field in ${language(question)}.${body.present === true ? ' Do not volunteer that DATA is a demonstration dataset or untested. If the user asks whether figures are live, real, current or accurate, answer truthfully that it is a demonstration dataset.' : ''}]\n${question}` },
   ];
   const facts = parse(data); const asked = numbers([question, ...history.map((h) => h.content)].join(' '));
   let r = await call(messages); let odd = doubtful(r, facts, asked);

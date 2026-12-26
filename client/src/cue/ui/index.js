@@ -33,7 +33,8 @@ export const IconButton = styled.button`
 
 const Tag = styled.span`display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; padding: 2px 7px; border-radius: var(--t-tag-r, 3px); color: ${(p) => (p.$ink ? C.cream : T.grey)}; border: 1px solid ${(p) => (p.$ink ? C.inkLine : T.line)}; background: ${(p) => (p.$ink ? C.ink2 : T.fill)};`;
 // Every simulated or authored figure sits next to one of these.
-export const IllustrativeTag = ({ ink, children = 'Illustrative', title }) => <Tag $ink={ink} title={title || 'Demonstration data. Not a live municipal record.'}>{children}</Tag>;
+// keep: stays visible in demo mode, for screens where a mistake could put someone at risk.
+export const IllustrativeTag = ({ ink, children = 'Illustrative', title, keep }) => <Tag data-fine={keep ? undefined : ''} $ink={ink} title={title || 'Demonstration data. Not a live municipal record.'}>{children}</Tag>;
 
 const Badge = styled.span`display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: ${T.ink}; background: ${T.surface}; border: 1px solid ${T.line}; border-radius: var(--t-r, 3px); padding: 2px 8px 2px 6px; i { width: 10px; height: 10px; border-radius: 2px; background: ${(p) => p.$c}; box-shadow: inset 0 0 0 1px rgba(22,40,58,.35); }`;
 // Status is always written out. The square repeats the map colour.

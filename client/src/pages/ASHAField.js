@@ -13,6 +13,7 @@ import { Mosquito } from '../cue/glass/icons';
 import { Choice, Choices, Field, Input, Select, Switch } from '../cue/Form';
 import { Rows } from '../cue/Page';
 import { Button, Dialog, IconButton, IllustrativeTag, RiskBadge } from '../cue/ui';
+import { isPresent } from '../cue/present';
 import { wardById } from '../cue/map/wardModel';
 
 const TRANSLATIONS = {
@@ -425,7 +426,7 @@ export default function ASHAField() {
   const toggleDemo = (key) => setDemoState((s) => ({ ...s, [key]: !s[key] }));
   const bind = (key) => ({ id: `as-${key}`, value: demoState[key], onChange: (e) => { const { value } = e.target; setDemoState((s) => ({ ...s, [key]: value })); } });
   const handleLangToggle = () => { const next = lang === 'en' ? 'mr' : 'en'; setLang(next); localStorage.setItem('asha_lang', next); };
-  const handleSync = () => { setSyncing(true); setTimeout(() => { setSyncing(false); setOffline(false); toast(t('syncSuccess')); }, 900); };
+  const handleSync = () => { setSyncing(true); setTimeout(() => { setSyncing(false); setOffline(false); if (!isPresent()) toast(t('syncSuccess')); }, 900); };
   const handleEscalation = () => { setShowEscalation(false); toast(t('alertSent'), { duration: 6000 }); };
   const inSurvey = surveyStep !== null;
   const closeSurvey = () => { setSurveyStep(null); setChecks([false, false, false, false, false]); setTimeout(() => opener.current && opener.current.focus(), 0); };
@@ -524,13 +525,13 @@ export default function ASHAField() {
               {VACCINES.map(([who, list]) => <div key={who} style={{ marginBottom: 28 }}><h3>{t(who)}</h3><Rows>{list.map(([v, s]) => { const due = s === 'overdue' || s === 'dueSoon'; return <li key={v} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, fontSize: 15 }}>{t(v)}{due ? <RiskBadge level={s === 'overdue' ? 'HIGH' : 'MODERATE'}>{t(s)}</RiskBadge> : <b style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><FiCheck aria-hidden="true" />{t(s)}</b>}</li>; })}</Rows></div>)}
               <div className="sw">{toggle('advised', 'advisedVaccines')}</div>
             </>}
-            {surveyStep === 6 && <><p style={{ fontSize: 15, marginBottom: 22, lineHeight: 1.5 }}>{t('voiceNoteDesc')}</p><Mic type="button" onClick={() => toast(t('noRecord'))}><i><FiMic size={38} aria-hidden="true" /></i>{t('record')}</Mic></>}
+            {surveyStep === 6 && <><p style={{ fontSize: 15, marginBottom: 22, lineHeight: 1.5 }}>{t('voiceNoteDesc')}</p><Mic type="button" onClick={() => !isPresent() && toast(t('noRecord'))}><i><FiMic size={38} aria-hidden="true" /></i>{t('record')}</Mic></>}
             {surveyStep === 7 && <>
               <p style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}><b style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-.045em', lineHeight: 1 }}>82</b><span style={{ fontSize: 16, color: T.grey }}>/ 100</span><RiskBadge level="CRITICAL">{t('highRisk')}</RiskBadge></p><RiskScale value={82} level="CRITICAL" />
-              <div style={{ margin: '40px 0 22px' }}><IllustrativeTag>{t('illus')}</IllustrativeTag><p style={{ fontSize: 16, lineHeight: 1.5, marginTop: 10 }}>{t('aiSub')}</p></div>
+              <div style={{ margin: '40px 0 22px' }}><IllustrativeTag>{t('illus')}</IllustrativeTag><p data-fine style={{ fontSize: 16, lineHeight: 1.5, marginTop: 10 }}>{t('aiSub')}</p></div>
               <Rows>{[1, 2, 3, 4].map((i) => <li key={i} style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{t(`aiPoint${i}`)}</li>)}</Rows>
               <p style={{ background: T.warn, boxShadow: `inset 0 0 0 1px ${T.warnLine}`, borderRadius: 18, padding: '16px 20px', fontSize: 15, lineHeight: 1.5, margin: '14px 0 18px' }}>{t('clusterIntel')}</p>
-              <div style={{ display: 'grid', gap: 10 }}><Button $v="ink" $block style={{ minHeight: 44, fontSize: 15 }} onClick={handleEscalation}>{t('flagAlert')}</Button><Button $v="line" $block style={{ minHeight: 44, fontSize: 15 }} onClick={() => toast(t('demoOnly'))}>{t('scheduleFollowup')}</Button></div>
+              <div style={{ display: 'grid', gap: 10 }}><Button $v="ink" $block style={{ minHeight: 44, fontSize: 15 }} onClick={handleEscalation}>{t('flagAlert')}</Button><Button $v="line" $block style={{ minHeight: 44, fontSize: 15 }} onClick={() => !isPresent() && toast(t('demoOnly'))}>{t('scheduleFollowup')}</Button></div>
             </>}
           </div></div>
           <footer><div>

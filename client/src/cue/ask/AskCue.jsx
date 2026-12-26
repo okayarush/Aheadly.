@@ -13,6 +13,7 @@ import { wardById, wardNo } from '../map/wardModel';
 import AnswerView from './AnswerView';
 import { MEASURES, buildData, idOf, localAnswer } from './knowledge';
 import { focusWards, takeAsk } from './open';
+import { isPresent } from '../present';
 
 const MAP = '/digital-twin';
 const PAGES = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([to, label]) => [to, label])));
@@ -64,7 +65,7 @@ function CopyDraft({ text }) {
   return <Draft><pre>{text}</pre><footer><Button type="button" $v="line" onClick={copy}>{state === 'done' ? <FiCheck size={15} aria-hidden="true" /> : <FiCopy size={15} aria-hidden="true" />}<span role="status">{state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}</span></Button></footer></Draft>;
 }
 
-const SOURCE = { data: 'From CUE data. Demonstration figures, not live.', general: 'General knowledge, not CUE data.', both: 'CUE demonstration data and general knowledge.' };
+const SOURCE = { data: <>From CUE data.<span data-fine> Demonstration figures, not live.</span></>, general: 'General knowledge, not CUE data.', both: <>CUE <span data-fine>demonstration </span>data and general knowledge.</> };
 const waiting = (q, ward) => { const m = q.match(/\b(?:ward|sector)[\s-]*(\d{1,2})\b/i); return m ? `Checking Ward ${m[1].padStart(2, '0')}` : ward && /\b(this|here|it)\b/i.test(q) ? `Checking ${wardNo(ward)}` : /\bwards\b/i.test(q) ? 'Checking all 16 wards' : 'Thinking'; };
 
 function Answer({ turn, tables, onWard, onAsk, onRetry, onMapPage, onShow }) {
@@ -100,7 +101,7 @@ export default function AskCue() {
   const run = useCallback(async (id, q, w, before) => {
     const { tables: t, pathname: path } = live.current; const put = (x) => setTurns((all) => all.map((y) => (y.id === id ? { ...y, ...x } : y)));
     const control = new AbortController(); abort.current = control; const timer = setTimeout(() => control.abort('timeout'), 75000);
-    const body = JSON.stringify({ question: q, data: buildData(t, [q, ...before.slice(-2).map((x) => x.q)].join(' '), w), page: PAGES[path] || '', ward: w ? `Ward ${Number(w.slice(-2))}` : '', history: before.filter((x) => x.a).slice(-4).map((x) => ({ q: x.q, a: [x.a.answer, x.a.draft || x.a.detail].filter(Boolean).join('\n') })) });
+    const body = JSON.stringify({ question: q, data: buildData(t, [q, ...before.slice(-2).map((x) => x.q)].join(' '), w), page: PAGES[path] || '', present: isPresent(), ward: w ? `Ward ${Number(w.slice(-2))}` : '', history: before.filter((x) => x.a).slice(-4).map((x) => ({ q: x.q, a: [x.a.answer, x.a.draft || x.a.detail].filter(Boolean).join('\n') })) });
     const post = async (tries) => {
       const res = await fetch('/api/ask', { method: 'POST', signal: control.signal, headers: { 'Content-Type': 'application/json' }, body });
       const out = await res.json(); if (res.ok) return out;

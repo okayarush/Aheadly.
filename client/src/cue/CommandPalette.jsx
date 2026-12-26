@@ -7,6 +7,7 @@ import { RISK } from './tokens';
 import { T } from './theme';
 import { WARDS } from './map/wardModel';
 import { openAsk } from './ask/open';
+import { usePresent } from './present';
 
 export const openPalette = () => window.dispatchEvent(new Event('cue-open-palette'));
 
@@ -31,7 +32,7 @@ export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
-  const nav = useNavigate();
+  const nav = useNavigate(); const present = usePresent();
   const list = useRef(null);
 
   useEffect(() => {
@@ -50,14 +51,14 @@ export default function CommandPalette() {
       { g: 'Actions', t: 'Open the city overview', i: FiGrid, run: go('/overview') },
       { g: 'Actions', t: 'Ask CUE', i: FiMessageSquare, run: () => ask() },
       ...WARDS.map((w) => ({ g: 'Wards', t: w.label ? `${w.no}, ${w.label}` : w.no, i: FiMap, r: w, run: go('/digital-twin', { ward: w.id }) })),
-      ...PAGES.map(([t, to]) => ({ g: 'Go to', t, i: FiArrowRight, run: go(to) })),
+      ...PAGES.filter(([, to]) => !present || to !== '/problem-statement').map(([t, to]) => ({ g: 'Go to', t, i: FiArrowRight, run: go(to) })),
       ...LAYERS.map(([t, l]) => ({ g: 'Map layers', t, i: FiLayers, run: go('/digital-twin', { layer: l }) })),
     ];
     const s = q.trim().toLowerCase();
     if (!s) return [...all.filter((x) => x.g === 'Actions'), ...all.filter((x) => x.g === 'Wards').slice(0, 5), ...all.filter((x) => x.g === 'Go to')];
     const hits = all.filter((x) => s.split(/\s+/).every((p) => `${x.g} ${x.t}`.toLowerCase().includes(p)));
     return [...hits, { g: 'Ask CUE', t: q.trim(), i: FiMessageSquare, run: () => ask(q) }];
-  }, [q, nav]);
+  }, [q, nav, present]);
 
   useEffect(() => { const el = list.current && list.current.querySelector('[aria-selected="true"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }, [at]);
   const run = (x) => { setOpen(false); x.run(); };

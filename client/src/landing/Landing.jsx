@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowDown, FiArrowRight, FiArrowUpRight } from 'react-icons/fi';
-import Logo from '../cue/Logo';
+import { LogoWithTagline } from '../cue/Logo';
 import { C } from '../cue/tokens';
 import { useReduced } from '../cue/motion';
 import { loadGeo } from '../cue/map/wardModel';
@@ -59,7 +59,7 @@ function Opening({ geo, reduced, next }) {
           <p className="lede">CUE reads environmental stress in every ward and turns it into one Health Risk Index, so a municipal corporation can act before an outbreak does.</p>
           <div className="acts"><Link className="btn" to="/digital-twin">Open the ward map <FiArrowRight aria-hidden="true" /></Link><button type="button" className="btn quiet down" onClick={next}>See how HRI works <FiArrowDown aria-hidden="true" /></button></div>
         </Say>
-        {step === 0 && <span className="tag corner">Solapur, 16 wards. Illustrative scores</span>}
+        {step === 0 && <span className="tag corner">Solapur, 16 wards<span data-fine>. Illustrative scores</span></span>}
         <Say on={step === 1}>
           <h2>Hospitals see an outbreak last.</h2>
           <p className="lede">People are infected, feel unwell, wait, and then visit a clinic. Any system that counts patients starts counting late.</p>
@@ -100,7 +100,7 @@ function Insight({ reduced }) {
           <div><div className="fig">2 to 5 months</div><p>How far temperature, rain and humidity ran ahead of dengue deaths in Pune, Maharashtra, from 2004 to 2015.</p><a href="https://doi.org/10.1038/s41598-025-85437-w" target="_blank" rel="noopener noreferrer">Scientific Reports, 2025<span className="sr-only"> (opens in a new tab)</span></a></div>
           <div><div className="fig">16 weeks</div><p>The advance warning a model in Singapore gave using only temperature and rainfall, tested against real outbreaks.</p><a href="https://doi.org/10.1371/journal.pntd.0001908" target="_blank" rel="noopener noreferrer">PLOS Neglected Tropical Diseases, 2012<span className="sr-only"> (opens in a new tab)</span></a></div>
         </div>
-        <p className="limit">These studies cover other cities and use their own methods. They show the signal exists. CUE has not yet measured its own lead time in Solapur.</p>
+        <p className="limit" data-fine>These studies cover other cities and use their own methods. They show the signal exists. CUE has not yet measured its own lead time in Solapur.</p>
       </section>
     </div>
   );
@@ -139,7 +139,7 @@ function Innovation({ geo, reduced }) {
         <Say on={step >= 1 && step <= 5}>
           <h2>Five layers of one city.</h2>
           <ul className="sig">{SIGNALS.map((s, i) => <li key={s.key} className={step === i + 1 ? 'now' : step > i + 1 ? 'done' : ''}><div className="r"><span>{s.name}</span><span>{star.parts[i]}</span></div><div className="d"><p>{s.text}</p></div></li>)}</ul>
-          <p className="note" style={{ marginTop: 16 }}>Points for {star.no}, {star.place}. Illustrative.</p>
+          <p className="note" style={{ marginTop: 16 }}>Points for {star.no}, {star.place}.<span data-fine> Illustrative.</span></p>
         </Say>
         <Say on={step === 6}>
           <div className="sum"><div className="num" ref={num}>0</div><span>out of 100<br />{star.no}</span></div>
@@ -149,7 +149,7 @@ function Innovation({ geo, reduced }) {
         <Say on={step === 7}>
           <h2>Now every ward has a number.</h2>
           <ul className="bands">{[...BANDS].reverse().map((b) => { const n = WARDS.filter((w) => bandOf(w.hri) === b).length; return <li key={b.key}><i style={{ background: b.color }} /><b style={{ fontWeight: 600 }}>{b.word}</b><span>{b.range}</span><span>{n} {n === 1 ? 'ward' : 'wards'}</span></li>; })}</ul>
-          <p className="note" style={{ marginTop: 16 }}>Illustrative scores. The bands and weights are proposed, not yet validated in the field.</p>
+          <p className="note" data-fine style={{ marginTop: 16 }}>Illustrative scores. The bands and weights are proposed, not yet validated in the field.</p>
         </Say>
       </div>
     </section>
@@ -200,7 +200,7 @@ function Explorer({ geo, reduced }) {
       <div className="exgrid">
         <div>
           <div className="modes" role="group" aria-label="Map layer">{Object.entries(MODES).map(([k, m]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{m.name}</button>)}</div>
-          <div className="stagebox"><CityStage features={geo} frame={frame} reduced={reduced} poke={poke} onPick={setId} onHover={onHover} onTurn={onTurn} label={`Ward map showing ${M.name}. Use the ranked ward buttons below to select a ward.`} /><div className="tip" ref={tip} aria-hidden="true" /><p className="note hint">{M.note}. Drag to turn the city.</p></div>
+          <div className="stagebox"><CityStage features={geo} frame={frame} reduced={reduced} poke={poke} onPick={setId} onHover={onHover} onTurn={onTurn} label={`Ward map showing ${M.name}. Use the ranked ward buttons below to select a ward.`} /><div className="tip" ref={tip} aria-hidden="true" /><p className="note hint"><span data-fine={/illustrative/i.test(M.note) ? '' : undefined}>{M.note}. </span>Drag to turn the city.</p></div>
         </div>
         <div className="ward" aria-live="polite">
           <h3>{w.no}{w.place && <span className="soft" style={{ fontWeight: 400 }}>, {w.place}</span>}</h3>
@@ -281,14 +281,14 @@ const Governance = () => (
       <div className="split"><h2>A corporation that acts on risk, not on counts.</h2><p className="lede soft">The larger change is in how decisions are made, and how they are defended afterwards.</p></div>
       <table className="shift"><thead><tr><th scope="col">The question</th><th scope="col">Counting cases</th><th scope="col">With HRI</th></tr></thead><tbody>{SHIFT.map(([q, a, b]) => <tr key={q}><th scope="row">{q}</th><td data-l="Counting cases">{a}</td><td data-l="With HRI">{b}</td></tr>)}</tbody></table>
     </section>
-    <section className="wrap pilot"><div className="split"><div><h2>What a pilot needs.</h2><p className="lede soft">CUE is a working prototype with illustrative scores. Three things would turn it into evidence.</p><div className="acts"><Link className="btn" to="/scientific-validation">Read the scientific basis <FiArrowRight aria-hidden="true" /></Link></div></div><ul>{PILOT.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ul></div></section>
+    <section className="wrap pilot"><div className="split"><div><h2>What a pilot needs.</h2><p className="lede soft"><span data-fine>CUE is a working prototype with illustrative scores. </span>Three things would turn it into evidence.</p><div className="acts"><Link className="btn" to="/scientific-validation">Read the scientific basis <FiArrowRight aria-hidden="true" /></Link></div></div><ul>{PILOT.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ul></div></section>
   </div>
 );
 const Close = () => (
   <section className="ink" id="portals" data-nav="portals">
     <div className="wrap" style={{ paddingBottom: 56 }}><h2 style={{ maxWidth: '16ch' }}>Four ways into the same picture.</h2></div>
     <div className="doors">{DOORS.map(([to, t, d]) => <Link key={to} to={to}><b>{t}</b><span className="soft">{d}</span><FiArrowUpRight size={26} aria-hidden="true" /></Link>)}</div>
-    <footer><Logo height={40} color="#fff" /><nav aria-label="Footer"><Link to="/dashboard">How it works</Link><Link to="/data-sources">Data sources</Link><Link to="/scientific-validation">Scientific basis</Link><Link to="/problem-statement">Problem statement</Link></nav><p className="note">CUE by ARVA is a prototype. Scores and scenarios are illustrative. Surface temperature and vegetation are satellite measurements. It is not connected to live city data and is not in use by any city.</p></footer>
+    <footer><LogoWithTagline height={40} color="#fff" size={14} /><nav aria-label="Footer"><Link to="/dashboard">How it works</Link><Link to="/data-sources">Data sources</Link><Link to="/scientific-validation">Scientific basis</Link><Link to="/problem-statement">Problem statement</Link></nav><p className="note" data-fine>CUE by ARVA is a prototype. Scores and scenarios are illustrative. Surface temperature and vegetation are satellite measurements. It is not connected to live city data and is not in use by any city.</p></footer>
   </section>
 );
 
@@ -309,7 +309,7 @@ export default function Landing() {
     <Page ref={root}>
       <Face />
       <header className={`top ${here.lit ? 'lit' : ''}`}>
-        <Link to="/" aria-label="CUE by ARVA, home" onClick={() => go('problem')}><Logo height={22} color="currentColor" /></Link>
+        <Link to="/" aria-label="CUE by ARVA, home" onClick={() => go('problem')}><LogoWithTagline height={22} /></Link>
         <nav aria-label="Sections">{NAV.map(([id, t]) => <button key={id} type="button" aria-current={here.id === id ? 'true' : undefined} onClick={() => go(id)}>{t}</button>)}</nav>
         <button type="button" className="btn" onClick={() => go('portals')}>Choose a portal</button>
       </header>

@@ -6,6 +6,7 @@ import { TbAlertTriangle, TbCalendarDue, TbCheck } from 'react-icons/tb';
 import { T } from '../cue/theme';
 import { PageHead, Rows, Section, Split } from '../cue/Page';
 import { Button, IllustrativeTag } from '../cue/ui';
+import { isPresent } from '../cue/present';
 
 const Dose = styled.li`display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 4px 15px; align-items: center; font-size: 15px; && { padding: 13px 0; } i { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: ${(p) => (p.$kind === 'done' ? T.actionSoft : p.$late ? T.bad : T.warn)}; color: ${(p) => (p.$kind === 'done' ? T.action : p.$late ? T.surface : T.ink)}; } b { font-weight: 600; } .d { font-size: 14px; font-weight: 500; color: ${(p) => (p.$late ? T.bad : T.ink)}; } .s { font-size: 13px; line-height: 1.45; color: ${T.grey}; } .k { font-size: 13px; font-weight: 500; } @media (max-width: 560px) { .k { grid-column: 2; } }`;
 const Who = styled.button`&& { width: 100%; padding: 22px; border-radius: 24px; background: ${T.surface}; color: ${T.ink}; box-shadow: var(--t-lift); text-align: left; font: 400 14px/1.45 ${T.font}; transition: transform 280ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; } &&:hover { transform: translateY(-3px); box-shadow: var(--t-lift-up); } .t { display: flex; align-items: center; gap: 15px; } .a { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: ${T.btn}; color: #fff; font-size: 20px; font-weight: 650; } b { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.015em; } .m { color: ${T.grey}; } .bar { display: flex; gap: 4px; margin: 20px 0 9px; } .bar i { flex: 1; height: 9px; border-radius: 5px; background: ${T.good}; } .bar i.due { background: none; box-shadow: inset 0 0 0 1.5px ${T.bad}; } .g { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; } .g span:last-child { color: ${T.action}; font-weight: 600; }`;
@@ -67,7 +68,7 @@ function Doses({ title, list, kind }) {
 
 export default function VaccinationTracker() {
   const [selectedMember, setSelectedMember] = useState(null);
-  const soon = (t) => toast(`${t} is not available in this demonstration.`);
+  const soon = (t) => toast(isPresent() ? `${t} is not available yet.` : `${t} is not available in this demonstration.`);
   const m = selectedMember;
   return (
     <CommunityLayout>

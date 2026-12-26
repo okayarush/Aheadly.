@@ -135,7 +135,7 @@ const CommunitySanitation = () => {
 
     return (
         <CommunityLayout>
-            <PageHead><h1>Report a sanitation issue</h1><p>Select the issue and location. In this demonstration the report is saved only in this browser and no team is notified.</p></PageHead>
+            <PageHead><h1>Report a sanitation issue</h1><p>Select the issue and location.<span data-fine> In this demonstration the report is saved only in this browser and no team is notified.</span></p></PageHead>
             <Grid>
                 <div className="map">
                     <div className="tip">{activeSector ? wardNo(activeSector) : "Select a location on the map"}</div>

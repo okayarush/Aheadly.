@@ -84,7 +84,7 @@ export default function CityOverview() {
         </TableWrap>
       </Section>
       <Section>
-        <Panel><header><h2>Data status</h2><Link to="/data-sources" style={{ color: T.action, fontSize: 14 }}>View data sources</Link></header><TableWrap style={{ border: 0, marginTop: 10 }} tabIndex={0} role="region" aria-label="Data status"><table><thead><tr><th scope="col">Dataset</th><th scope="col">Status</th><th scope="col">Detail</th></tr></thead><tbody>{STATUS.map(([a, b, c]) => { const [I, col] = MARK[b]; return <tr key={a}><th scope="row">{a}</th><td><span style={{ display: 'inline-flex', gap: 7, alignItems: 'center' }}><I size={16} color={col} aria-hidden="true" />{b}</span></td><td className="wrap">{c}</td></tr>; })}</tbody></table></TableWrap></Panel>
+        <Panel><header><h2>Data status</h2><Link to="/data-sources" style={{ color: T.action, fontSize: 14 }}>View data sources</Link></header><TableWrap style={{ border: 0, marginTop: 10 }} tabIndex={0} role="region" aria-label="Data status"><table><thead><tr><th scope="col">Dataset</th><th scope="col">Status</th><th scope="col">Detail</th></tr></thead><tbody>{STATUS.map(([a, b, c]) => { const [I, col] = MARK[b]; return <tr key={a} data-fine={b === 'In use' ? undefined : ''}><th scope="row">{a}</th><td><span style={{ display: 'inline-flex', gap: 7, alignItems: 'center' }}><I size={16} color={col} aria-hidden="true" />{b}</span></td><td className="wrap">{c}</td></tr>; })}</tbody></table></TableWrap></Panel>
       </Section>
     </>
   );

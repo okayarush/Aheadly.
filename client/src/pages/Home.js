@@ -23,11 +23,11 @@ export default function Home() {
       <TopBar><div><Link to="/" aria-label="CUE home"><Logo height={24} color="#fff" /></Link><Link to="/dashboard">Methodology</Link></div></TopBar>
       <Intro><Wrap className="g">
         <div><h1>A health risk score for every city ward</h1><p>CUE brings health, environment and sanitation indicators together for each ward, so municipal officers can decide where to act first and why.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><Button as={Link} to="/smc">Open the officers’ portal</Button><Button as={Link} to="/data-sources" $v="line">Review data sources</Button></div></div>
-        <div><div className="map"><StaticField geo={geo} values={VALUES} pad={6} label="Solapur's 16 wards coloured by illustrative Health Risk Index" /></div><div className="key">{BANDS.map((k) => <span key={k}><i style={{ background: RISK[k].color }} />{RISK[k].word}</span>)}</div><div style={{ fontSize: 13, color: C.grey, marginTop: 4 }}>Health Risk Index, Solapur wards. Illustrative values.</div></div>
+        <div><div className="map"><StaticField geo={geo} values={VALUES} pad={6} label="Solapur's 16 wards coloured by illustrative Health Risk Index" /></div><div className="key">{BANDS.map((k) => <span key={k}><i style={{ background: RISK[k].color }} />{RISK[k].word}</span>)}</div><div style={{ fontSize: 13, color: C.grey, marginTop: 4 }}>Health Risk Index, Solapur wards.<span data-fine> Illustrative values.</span></div></div>
       </Wrap></Intro>
       <Wrap style={{ paddingTop: 32, paddingBottom: 36 }}><h2>Select your portal</h2><Portals>{PORTALS.map(([to, t, d]) => <Link key={to} to={to}><b>{t}</b><span>{d}</span></Link>)}</Portals></Wrap>
       <Wrap style={{ paddingBottom: 40 }}><Split><h2>What the platform supports</h2><Rows>{DOES.map(([a, b]) => <li key={a}><h3>{a}</h3><p>{b}</p></li>)}</Rows></Split></Wrap>
-      <Wrap style={{ paddingBottom: 44 }}><Split><h2>Current status</h2><div><p>This is a prototype. Health scores, cases and forecasts are illustrative. Surface temperature and vegetation come from saved satellite files. No hospital, weather or government system is connected.</p><p><Link to="/problem-statement" style={{ color: C.action }}>View scope and status</Link></p></div></Split></Wrap>
+      <Wrap data-fine style={{ paddingBottom: 44 }}><Split><h2>Current status</h2><div><p>This is a prototype. Health scores, cases and forecasts are illustrative. Surface temperature and vegetation come from saved satellite files. No hospital, weather or government system is connected.</p><p><Link to="/problem-statement" style={{ color: C.action }}>View scope and status</Link></p></div></Split></Wrap>
       <Foot />
     </div>
   );

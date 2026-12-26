@@ -24,7 +24,7 @@ export default function EmergencySOS() {
       <PageHead><h1>Emergency contacts</h1><p>In a medical emergency, call 108. The national ambulance service is free at all hours.</p></PageHead>
       <Section><Call href="tel:108"><div className="i"><FiPhone size={36} aria-hidden="true" /></div><div><b>Call 108</b><span>for an ambulance</span></div></Call></Section>
       <Section><Demo aria-live="polite">
-        <IllustrativeTag>Demo only, nothing is sent</IllustrativeTag>
+        <IllustrativeTag keep>Demo only, nothing is sent</IllustrativeTag>
         {step !== 'sent' ? (
           <><h2>Hospital alert (planned)</h2><p>A completed system would share your location and health record with the nearest hospital. This is a preview.</p><Button $v="line" onClick={() => setStep('confirm')}>Preview hospital alert</Button></>
         ) : (

@@ -55,7 +55,7 @@ function Compare({ ids, metric, tables }) {
 
 function Actions({ id, tables }) {
   const recs = recommendationsFor(id, tables).slice(0, 4);
-  return <Box><Acts>{recs.map((a) => { const I = actionIcon(a.name); return <li key={a.id}><i><I size={19} aria-hidden="true" /></i><b>{a.title}</b><em>{a.hriReduction ? `−${a.hriReduction} points` : ''}</em><span>{a.lead || 'Lead department not yet specified'}</span></li>; })}</Acts><Cap style={{ marginTop: 8 }}>Projected change in the Health Risk Index, an untested planning assumption.</Cap></Box>;
+  return <Box><Acts>{recs.map((a) => { const I = actionIcon(a.name); return <li key={a.id}><i><I size={19} aria-hidden="true" /></i><b>{a.title}</b><em>{a.hriReduction ? `−${a.hriReduction} points` : ''}</em><span>{a.lead || <span data-fine>Lead department not yet specified</span>}</span></li>; })}</Acts><Cap style={{ marginTop: 8 }}>Projected change in the Health Risk Index<span data-fine>, an untested planning assumption</span>.</Cap></Box>;
 }
 
 function Hospitals() {
