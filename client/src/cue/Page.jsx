@@ -1,28 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { C } from './tokens';
+import { T } from './theme';
 
-// Shared page furniture for the cream shell.
+// Shared page furniture. Cards are solid and sit on the page ground; glass is kept for things that float.
 export const PageHead = styled.header`
-  padding: 28px 28px 24px; h1 { font-size: clamp(34px, 5vw, 68px); font-weight: 900; letter-spacing: -0.055em; line-height: .96; margin: 0; max-width: 16ch; }
-  p { font-size: 17px; line-height: 1.5; color: ${C.grey}; max-width: 62ch; margin-top: 16px; } .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-  @media (max-width: 640px) { padding: 22px 16px 20px; }
+  padding: 34px 28px 18px; h1 { font-size: clamp(28px, 3vw, 36px); font-weight: 700; letter-spacing: -.028em; line-height: 1.12; margin: 0; }
+  p { font-size: 16px; line-height: 1.5; color: ${T.grey}; max-width: 72ch; margin-top: 7px; } .tags, .act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  &.row { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: flex-end; justify-content: space-between; } &.row .act { margin-top: 0; }
+  @media (max-width: 640px) { padding: 22px 16px 12px; }
 `;
-export const Section = styled.section`padding: ${(p) => (p.$tight ? '32px 28px' : '56px 28px')}; background: ${(p) => (p.$ink ? C.ink : 'transparent')}; color: ${(p) => (p.$ink ? C.cream : C.ink)}; border-top: 1px solid ${(p) => (p.$ink ? C.ink : C.line)};
-  > h2, .sechead h2 { font-size: clamp(26px, 3.2vw, 42px); font-weight: 900; letter-spacing: -0.045em; line-height: 1.02; margin: 0; } @media (max-width: 640px) { padding: ${(p) => (p.$tight ? '26px 16px' : '40px 16px')}; }`;
-export const Lead = styled.p`font-size: 16px; line-height: 1.55; max-width: 62ch; margin-top: 10px; color: ${(p) => (p.$ink ? C.greyInk : C.grey)};`;
-export const Tabs = styled.div`display: flex; flex-wrap: wrap; gap: 0; button { min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 700; background: transparent; color: ${(p) => (p.$ink ? C.cream : C.ink)}; box-shadow: inset 0 0 0 1px ${(p) => (p.$ink ? C.inkLine : C.line)}; margin: 0 -1px -1px 0; transition: background 140ms; }
-  button:hover { background: ${(p) => (p.$ink ? C.ink3 : C.cream2)}; } button[aria-pressed="true"] { background: ${(p) => (p.$ink ? C.orange : C.ink)}; color: ${(p) => (p.$ink ? C.ink : C.cream)}; }`;
-
-const RiseBox = styled.div`opacity: 0; transform: translateY(28px); &.in { opacity: 1; transform: none; transition: opacity 420ms, transform 760ms cubic-bezier(.16,1,.3,1); } @media (prefers-reduced-motion: reduce) { opacity: 1; transform: none; }`;
-// Slides its content in once, the first time it enters the viewport.
-export function Rise({ children, className = '', ...rest }) {
-  const ref = useRef(null); const [on, setOn] = useState(false);
-  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { rootMargin: '0px 0px -6% 0px' }); io.observe(ref.current); return () => io.disconnect(); }, []);
-  return <RiseBox ref={ref} className={`${className} ${on ? 'in' : ''}`} {...rest}>{children}</RiseBox>;
-}
+export const Section = styled.section`padding: 14px 28px 22px; color: ${T.ink}; --t-tile: ${T.surface}; --t-tile-r: 18px; --t-card-shadow: var(--t-lift); --t-card-r: 18px; --t-card-line: 0; --t-metric: 22px; animation: cueRise 460ms cubic-bezier(.2,.8,.2,1) backwards;
+  header + & { animation-delay: 40ms; } & + & { animation-delay: 90ms; } & + & + & { animation-delay: 140ms; } & + & + & + & { animation: none; }
+  > h1, h1 { font-size: 28px; font-weight: 700; letter-spacing: -.025em; line-height: 1.15; } > h2, .sechead h2 { font-size: 21px; font-weight: 650; letter-spacing: -.018em; line-height: 1.25; margin: 0; } &:last-child { padding-bottom: 40px; } @media (max-width: 640px) { padding: 12px 16px 18px; } @media print { animation: none; }`;
+export const Lead = styled.p`font-size: 15px; line-height: 1.5; max-width: 76ch; margin-top: 4px; color: ${T.grey};`;
 // Heading on the left, content on the right. Stacks below 900px.
-export const Split = styled.div`display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 56px; align-items: start; h2 { font-size: clamp(30px, 4vw, 60px); font-weight: 900; letter-spacing: -0.055em; line-height: .97; margin: 0; } h3 { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; margin: 0 0 6px; } p { font-size: 17px; line-height: 1.55; max-width: 60ch; } > div > * + p { margin-top: 12px; } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }`;
-export const Rows = styled.ul`list-style: none; padding: 0; margin: 0; li { border-top: 1px solid ${(p) => (p.$ink ? C.inkLine : C.line)}; padding: 16px 0; } li:first-child { border-top: 2px solid ${(p) => (p.$ink ? C.cream : C.ink)}; } p { font-size: 16px; line-height: 1.5; color: ${(p) => (p.$ink ? C.greyInk : C.grey)}; }`;
-export const Tech = styled.details`margin-top: 24px; border: 1px solid ${(p) => (p.$ink ? C.inkLine : C.line)}; summary { cursor: pointer; padding: 13px 16px; min-height: 44px; font-size: 15px; font-weight: 700; } summary:hover { background: ${(p) => (p.$ink ? C.ink3 : C.cream2)}; } .in { padding: 4px 16px 18px; font-size: 15px; line-height: 1.6; } .in p { font-size: 15px; } .in p + p { margin-top: 8px; } code { font-family: ui-monospace, Menlo, monospace; font-size: 14px; overflow-wrap: anywhere; }`;
-export const TableWrap = styled.div`overflow-x: auto; table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; } th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid ${(p) => (p.$ink ? C.inkLine : C.line)}; white-space: nowrap; } th { font-size: 14px; font-weight: 700; color: ${(p) => (p.$ink ? C.greyInk : C.grey)}; border-bottom: 2px solid ${(p) => (p.$ink ? C.cream : C.ink)}; }`;
+export const Split = styled.div`display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 14px 36px; align-items: start; h2 { font-size: 21px; font-weight: 650; letter-spacing: -.018em; line-height: 1.25; margin: 0; } h3 { font-size: 15px; font-weight: 600; line-height: 1.35; margin: 0 0 4px; } p { font-size: 15px; line-height: 1.55; max-width: 72ch; } > div > * + p { margin-top: 8px; } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }`;
+const card = `background: var(--t-surface); border-radius: var(--t-card-r, 14px); box-shadow: var(--t-card-shadow, none);`;
+// A grouped list. As an <ol> each step gets a numbered marker on a connecting line.
+export const Rows = styled.ul`list-style: none; padding: 2px 20px; margin: 0; ${card} li { padding: 14px 0; } li + li { border-top: 1px solid ${T.line}; } h3 { font-size: 15px; font-weight: 600; line-height: 1.35; margin: 0 0 2px; } p { font-size: 14px; line-height: 1.5; color: ${T.grey}; }
+  &:is(ol) { counter-reset: s; padding: 18px 20px; } &:is(ol) li { counter-increment: s; position: relative; padding: 3px 0 20px 48px; border: 0; } &:is(ol) li:last-child { padding-bottom: 2px; } &:is(ol) li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: ${T.actionSoft}; color: ${T.action}; font-size: 14px; font-weight: 650; } &:is(ol) li:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 1px; background: ${T.line}; }`;
+export const Tech = styled.details`margin-top: 14px; ${card} summary { cursor: pointer; padding: 13px 18px; min-height: 46px; font-size: 14px; font-weight: 600; color: ${T.action}; border-radius: var(--t-card-r, 14px); } .in { padding: 0 18px 16px; font-size: 14px; line-height: 1.6; } .in p { font-size: 14px; } .in p + p { margin-top: 8px; } code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }`;
+export const TableWrap = styled.div`overflow-x: auto; border: var(--t-card-line, 1px solid ${T.line}); border-radius: var(--t-card-r, var(--t-r, 4px)); box-shadow: var(--t-card-shadow, none); background: ${T.surface}; table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid ${T.line}; white-space: nowrap; vertical-align: middle; } tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; } tbody tr { transition: background 140ms; } tbody tr:hover, tbody tr.hot { background: ${T.fill}; } tbody th { font-weight: 600; } tbody th > a, td > a { white-space: nowrap; } thead th { font-size: 13px; font-weight: 600; color: ${T.grey}; background: ${T.fill}; } .num { text-align: right; } .wrap { white-space: normal; min-width: 220px; }
+  @media (max-width: 640px) { th, td { padding: 10px 10px; white-space: normal; vertical-align: top; } .wrap { min-width: 130px; } thead button { text-align: left; } .hide-sm { display: none; } }
+  .only-sm { display: none; font-size: 13px; color: ${T.grey}; margin-top: 4px; } @media (max-width: 640px) { .only-sm { display: block; } }
+  thead button { background: none; padding: 0; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 5px; min-height: 24px; } thead button:hover { color: ${T.ink}; text-decoration: underline; }`;
+// A card with a titled header. Nested tables and tiles drop their own shadow.
+export const Panel = styled.section`${card} color: ${T.ink}; min-width: 0; > * { --t-tile: ${T.fill}; --t-tile-r: 14px; --t-card-shadow: none; --t-card-r: 14px; --t-card-line: 1px solid ${T.line}; } > header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; padding: 16px 20px 0; } > header h2, > header h3 { font-size: 17px; font-weight: 650; letter-spacing: -.012em; line-height: 1.35; margin: 0; } > .in { padding: 14px 20px 20px; } @media (max-width: 640px) { > header { padding: 14px 16px 0; } > .in { padding: 12px 16px 16px; } }`;

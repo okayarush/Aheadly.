@@ -12,7 +12,7 @@ const PORTALS = {
 const Wrap = styled.div`
   width: 100%; flex-shrink: 0; background: ${C.ink}; color: ${C.cream}; display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap;
   padding: 8px 24px; font-size: 12px; font-weight: 600; position: relative; z-index: 10;
-  b { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; } b::before { content: ''; width: 8px; height: 8px; background: ${C.orange}; }
+  b { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; } b::before { content: ''; width: 8px; height: 8px; background: ${C.action}; }
   span { color: ${C.greyInk}; } @media (max-width: 640px) { padding: 8px 16px; }
 `;
 export default function PortalBanner({ portal = 'smc' }) {

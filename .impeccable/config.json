@@ -2,16 +2,6 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": [
-      {
-        "rule": "cream-palette",
-        "value": "*",
-        "files": [
-          "client/public/index.html"
-        ],
-        "createdAt": "2026-12-23T17:39:06.340Z",
-        "reason": "Brand colour specified in the user's CUE brief: cream #FCF8F3"
-      }
-    ]
+    "ignoreValues": []
   }
 }

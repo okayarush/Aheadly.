@@ -1,175 +1,133 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { MapContainer, TileLayer } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import { FiArrowRight, FiCheck, FiInfo, FiWind, FiDroplet, FiUsers, FiBell, FiActivity, FiPlusSquare, FiRotateCcw, FiX, FiSend } from 'react-icons/fi';
-import { plannerQueue, getSectorDataByName, mapSectorInterventions, calculateImpact } from '../services/plannerState';
-import { C, RISK, bandForScore } from '../cue/tokens';
-import { Button, Dialog, IllustrativeTag, NumberTicker, RiskBadge } from '../cue/ui';
-import LeafletWardField, { DARK_TILES, TILE_CREDIT, FitCity } from '../cue/map/LeafletWardField';
-import { WARDS, wardById, wardNo, hriValues, CONTROL_ROOM, loadGeo } from '../cue/map/wardModel';
-import { sound } from '../cue/sound';
+import { useLocation } from 'react-router-dom';
+import { MotionConfig, motion } from 'framer-motion';
+import { FiArrowRight, FiCheck, FiMinus, FiX } from 'react-icons/fi';
+import { TbBuildingBank, TbGauge, TbReceipt, TbTool, TbTruck, TbUserCheck, TbUsers } from 'react-icons/tb';
+import { plannerQueue, getSectorDataByName, calculateImpact } from '../services/plannerState';
+import { RISK, bandForScore } from '../cue/tokens';
+import { T } from '../cue/theme';
+import { RiskScale, SPRING } from '../cue/glass';
+import { LAYER_ICON, actionIcon, diseaseIcon } from '../cue/glass/icons';
+import WardShape from '../cue/WardShape';
+import { Lead, PageHead, Panel, Section } from '../cue/Page';
+import { Button, IconButton, IllustrativeTag, RiskBadge } from '../cue/ui';
+import Metric, { MetricGrid } from '../cue/Metric';
+import { trendWord } from '../cue/metrics';
+import { NOT_SET, recommendationsFor } from '../cue/recommend';
+import useWardData from '../cue/useWardData';
+import { WARDS, wardById, wardName, wardNo } from '../cue/map/wardModel';
 
-const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || 'cb1_3hlv_1_982b84f1e84c5c6d42d8bd17';
-const MARKERS = [CONTROL_ROOM];
-const iconFor = (n) => (/fog|spray/i.test(n) ? FiWind : /drain|water|sanit|clean|chlor|larvi|garbage|desilt|pipeline/i.test(n) ? FiDroplet : /asha|worker|survey|survei/i.test(n) ? FiUsers : /alert|advis|aware|messag|campaign/i.test(n) ? FiBell : /camp|clinic|health|screen|vaccin|ors/i.test(n) ? FiPlusSquare : FiActivity);
+const Grid = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) 366px; gap: 14px; align-items: start; @media (max-width: 1240px) { grid-template-columns: minmax(0, 1fr); } @media print { && { display: grid; grid-template-columns: minmax(0, 1fr); } > section { order: -1; position: static; } article { break-inside: avoid; margin-top: 6px; } .sel li { transform: none !important; opacity: 1 !important; } }`;
+const Pick = styled.div`display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; } && select { min-height: 44px; padding: 0 14px; font-size: 15px; width: 340px; max-width: 100%; border-radius: 13px; border-color: var(--t-field); }`;
+const Chips = styled.div`display: flex; flex-wrap: wrap; gap: 8px; > span { display: inline-flex; align-items: center; border-radius: 13px; background: ${T.surface}; box-shadow: var(--t-lift); overflow: hidden; transition: background 180ms; } > span.on { background: ${T.btn}; } > span.on button { color: #fff; } > span.on button:hover { background: rgba(255,255,255,.16); } span > button:first-child { background: none; min-height: 44px; padding: 0 4px 0 14px; font-size: 14px; color: ${T.ink}; } button:focus-visible { outline-offset: -3px; }`;
+const Start = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; margin-top: 16px;`;
+const Go = styled.button`&& { display: block; width: 100%; padding: 22px; text-align: center; background: ${T.surface}; color: ${T.ink}; border-radius: 24px; box-shadow: var(--t-lift); font: 400 14px/1.45 ${T.font}; transition: transform 280ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; } &&:hover { transform: translateY(-3px); box-shadow: var(--t-lift-up); } &&:active { transform: scale(.985); } .s { transition: transform 420ms cubic-bezier(.2,.8,.2,1); margin: 0 auto 12px; width: fit-content; } &&:hover .s { transform: scale(1.06); } b { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.015em; } .m { color: ${T.grey}; } .g { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: ${T.action}; font-weight: 600; }`;
+const Rec = styled(Panel)`transition: box-shadow 220ms; & + & { margin-top: 12px; } &.on { box-shadow: 0 0 0 2px ${T.action}, var(--t-lift); } @media print { &.on { box-shadow: none; border: 1px solid #0B62CC; } } > header { align-items: flex-start; padding-top: 20px; } .ic { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; background: ${T.actionSoft}; color: ${T.action}; transition: background 220ms, color 220ms; } &.on .ic { background: ${T.btn}; color: #fff; } .d { font-size: 14px; line-height: 1.5; color: ${T.grey}; margin-top: 2px; max-width: 66ch; } .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; } h4 { font-size: 13px; font-weight: 600; color: ${T.grey}; margin: 0 0 8px; } .ev { list-style: none; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; } .ev li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; } .ev .k { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: ${T.fill}; } .ev small { font-size: 13px; color: ${T.grey}; display: block; }
+  dl { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 7px 12px; font-size: 14px; line-height: 1.45; } dt { color: ${T.grey}; } dt svg { vertical-align: -3px; margin-right: 6px; color: ${T.action}; } dd { margin: 0; } .no { color: ${T.grey}; font-style: italic; } .out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 10px 20px; font-size: 13px; color: ${T.grey}; margin: 0 8px 8px; padding: 13px 14px; border-radius: 13px; background: ${T.fill}; } .out b { display: block; font-size: 15px; font-weight: 600; color: ${T.ink}; } details { margin-top: 16px; font-size: 14px; } summary { cursor: pointer; color: ${T.action}; font-weight: 600; } details ol { padding: 8px 0 0 20px; display: grid; gap: 4px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } dl { grid-template-columns: 112px minmax(0, 1fr); } }`;
+const Plan = styled(Panel)`position: sticky; top: 14px; .now { display: flex; align-items: center; gap: 16px; margin-bottom: 4px; } .now .v { font-size: 50px; font-weight: 700; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; } .now span { font-size: 13px; color: ${T.grey}; display: block; margin-bottom: 3px; } .r { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid ${T.line}; font-size: 14px; } .r span:first-child { color: ${T.grey}; } .r b { font-weight: 600; text-align: right; } h3 { font-size: 14px; font-weight: 600; margin: 18px 0 7px; } ul { padding-left: 18px; font-size: 14px; line-height: 1.5; } ul.sel { list-style: none; padding: 0; display: grid; gap: 7px; } .sel li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 7px 12px 7px 7px; border-radius: 13px; background: ${T.fill}; line-height: 1.3; font-weight: 500; } .sel i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: ${T.btn}; color: #fff; } .sel em { font-style: normal; color: ${T.grey}; font-size: 13px; font-variant-numeric: tabular-nums; } p { font-size: 13px; line-height: 1.5; color: ${T.grey}; } @media (max-width: 1240px) { position: static; }`;
 
-const Page = styled.div`height: 100%; min-height: 680px; display: flex; flex-direction: column; @media (max-width: 1024px) { height: auto; min-height: 0; }`;
-const Header = styled.header`padding: 20px 28px 16px; flex-shrink: 0; h1 { font-size: clamp(28px, 3.1vw, 44px); font-weight: 900; letter-spacing: -0.05em; line-height: 1; margin: 0; } .sub { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; font-size: 14px; color: ${C.grey}; } @media (max-width: 640px) { padding: 18px 16px 14px; }`;
-const Loaded = styled.div`display: flex; gap: 8px; padding: 0 28px 16px; overflow-x: auto; flex-shrink: 0; @media (max-width: 640px) { padding: 0 16px 14px; }`;
-const Chip = styled.div`display: flex; flex-shrink: 0; background: ${(p) => (p.$on ? C.ink : '#fff')}; color: ${(p) => (p.$on ? C.cream : C.ink)}; box-shadow: inset 0 0 0 1px ${(p) => (p.$on ? C.ink : C.line)};
-  button { background: transparent; color: inherit; min-height: 40px; padding: 0 12px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; } button + button { padding: 0 10px 0 2px; } i { width: 9px; height: 9px; display: block; }`;
-const Body = styled.div`flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; border-top: 1px solid ${C.line}; @media (max-width: 1180px) and (min-width: 1025px) { grid-template-columns: minmax(0, 1fr) 380px; } @media (max-width: 1024px) { grid-template-columns: 1fr; }`;
-const Stage = styled.div`background: ${C.ink}; color: ${C.cream}; display: flex; flex-direction: column; min-width: 0; min-height: 0;`;
-const MapBox = styled.div`flex: 1; min-height: 0; position: relative; @media (max-width: 1024px) { flex: none; height: 50vh; min-height: 340px; }`;
-const Score = styled.div`flex-shrink: 0; border-top: 1px solid ${C.inkLine}; padding: 20px 24px 22px; display: grid; grid-template-columns: auto auto auto 1fr; gap: 6px 26px; align-items: end;
-  .n { font-size: clamp(64px, 7.4vw, 104px); font-weight: 900; letter-spacing: -0.07em; line-height: .8; } .l { font-size: 13px; font-weight: 600; color: ${C.greyInk}; margin-bottom: 14px; } .ar { font-size: 36px; color: ${C.greyInk}; padding-bottom: 4px; }
-  .txt { font-size: 14px; line-height: 1.5; max-width: 40ch; justify-self: end; } @media (max-width: 760px) { padding: 18px 16px; grid-template-columns: auto auto auto; gap: 14px 16px; justify-content: start; .txt { grid-column: 1 / -1; justify-self: start; } }`;
-const Side = styled.div`overflow-y: auto; min-height: 0; background: ${C.cream}; @media (max-width: 1024px) { overflow: visible; }`;
-const Sec = styled.section`padding: 22px 24px; border-bottom: 1px solid ${C.line}; h2 { font-size: 22px; font-weight: 900; letter-spacing: -0.04em; margin: 0; } h3 { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 12px; } @media (max-width: 640px) { padding: 20px 16px; }`;
-const Act = styled.li`display: grid; grid-template-columns: 40px 1fr; gap: 4px 14px; padding: 16px 0; border-top: 1px solid ${C.line};
-  .ic { width: 40px; height: 40px; display: grid; place-items: center; background: ${(p) => (p.$done ? C.teal : C.ink)}; color: ${(p) => (p.$done ? C.ink : C.cream)}; transition: background 300ms; } h4 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1.25; } p { font-size: 14px; color: ${C.grey}; line-height: 1.45; margin-top: 3px; } .row { grid-column: 2; display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; } .row button { min-height: 40px !important; }`;
-const Bar = styled.div`height: 8px; background: ${C.line}; margin: 6px 0 4px; i { display: block; height: 100%; width: 100%; background: ${C.ink}; transform-origin: left; transform: scaleX(${(p) => p.$v}); transition: transform 700ms cubic-bezier(.16,1,.3,1); }`;
-const Blank = styled.span.attrs({ role: 'img', 'aria-label': 'No score yet' })`display: inline-block; width: 1.15em; height: .74em; border: 2px dashed ${C.inkLine};`;
-const Select = styled.select`&& { width: 100%; min-height: 44px; font-size: 14px; font-weight: 700; padding: 0 10px; background: #fff; }`;
+const val = (v) => v || <span className="no">{NOT_SET}</span>;
+const OK = { true: [FiCheck, T.good, 'Supports'], false: [FiX, T.bad, 'Does not support'], null: [FiMinus, T.grey, 'No data'] };
 
-const InterventionPlanner = () => {
-  const [geo, setGeo] = useState(null);
-  const [ward, setWard] = useState(null);
-  const [tabs, setTabs] = useState([]);
-  const [plans, setPlans] = useState({});      // actions chosen per ward
-  const [landed, setLanded] = useState({});    // actions whose teams have arrived
-  const [detail, setDetail] = useState(null);
-  const [logs, setLogs] = useState([]);
-  const field = useRef(null);
+function Recommendation({ a, n, ward, on, onToggle }) {
+  const base = wardById[ward].hri; const Icon = actionIcon(a.name);
+  return (
+    <Rec as="article" className={on ? 'on' : 'no-print'}>
+      <header><span className="ic no-print"><Icon size={24} aria-hidden="true" /></span><div style={{ flex: '1 1 300px' }}><h3>{n}. {a.title}</h3><p className="d">{a.description}</p></div><Button className="no-print" $v={on ? 'line' : 'primary'} onClick={onToggle} aria-label={`${on ? 'Remove' : 'Add'} ${a.title} ${on ? 'from' : 'to'} ${wardNo(ward)} plan`}>{on ? <><FiCheck size={16} aria-hidden="true" />Remove from plan</> : `Add to ${wardNo(ward)} plan`}</Button></header>
+      <div className="in">
+        <div className="cols">
+          <div><h4>Evidence in this ward</h4><ul className="ev">{a.evidence.map((e) => { const [I, c, w] = OK[e.ok]; return <li key={e.key}><span className="k"><I size={14} color={c} aria-hidden="true" /></span><span><span className="sr-only">{w}: </span>{e.text}<small>{w}. {e.basis === 'No data' ? 'Not measured' : e.basis}.</small></span></li>; })}</ul></div>
+          <div><h4>Resources{a.assumed && ' (planning assumption, to be confirmed by department)'}</h4><dl><dt><TbUserCheck size={16} aria-hidden="true" />Lead</dt><dd>{val(a.lead)}</dd><dt><TbUsers size={16} aria-hidden="true" />Staff</dt><dd>{val(a.staff)}</dd><dt><TbTruck size={16} aria-hidden="true" />Vehicles</dt><dd>{val(a.vehicles)}</dd><dt><TbTool size={16} aria-hidden="true" />Equipment</dt><dd>{val(a.equipment)}</dd><dt><TbBuildingBank size={16} aria-hidden="true" />Funding head</dt><dd>{a.costCategory}</dd><dt><TbReceipt size={16} aria-hidden="true" />Estimated cost</dt><dd>{val(null)}</dd><dt><TbGauge size={16} aria-hidden="true" />Effort</dt><dd>{a.effort}</dd></dl></div>
+        </div>
+        <details><summary>Procedure, schedule and success measure</summary><ol>{a.executionSteps.map((s) => <li key={s}>{s}</li>)}</ol><dl style={{ marginTop: 12 }}><dt>Schedule</dt><dd>{a.schedule ? a.schedule.map((s) => <div key={s}>{s}</div>) : val(null)}</dd><dt>Target</dt><dd>{val(a.target)}</dd><dt>Success measure</dt><dd>{val(a.success)}</dd></dl></details>
+      </div>
+      <div className="out"><span>Projected HRI: <b>{a.hriReduction ? `${base} to ${Math.max(15, base - a.hriReduction)} (−${Math.min(a.hriReduction, base - 15)} points)` : 'Not quantified'}</b></span><span>Projected case reduction: <b>{a.caseReductionPct ? `${a.caseReductionPct}%` : 'Not quantified'}</b></span><span>Time to effect: <b>{a.hriReduction ? 'About 14 days if used alone' : NOT_SET}</b></span></div>
+    </Rec>
+  );
+}
 
-  useEffect(() => { let on = true; loadGeo().then((g) => on && setGeo(g)).catch((e) => console.error('Ward boundaries failed to load', e)); return () => { on = false; }; }, []);
+export default function InterventionPlanner() {
+  const tables = useWardData(); const loc = useLocation();
+  const [ward, setWard] = useState(null); const [tabs, setTabs] = useState([]);
+  const [plans, setPlans] = useState({}); const [logs, setLogs] = useState([]);
+  const top = (ids) => [...new Set(ids)].sort((a, b) => (wardById[b]?.hri || 0) - (wardById[a]?.hri || 0));
 
-  // Wards queued from the map, brief or forecast load straight in, highest score first.
+  // Wards added on the map or forecast load straight in, highest index first.
   useEffect(() => {
-    const pull = () => {
-      const q = plannerQueue.getUnconsumed(); if (!q.length) return;
-      const ids = q.map((i) => i.sector);
-      setTabs((t) => [...new Set([...t, ...ids])].sort((a, b) => (wardById[b]?.hri || 0) - (wardById[a]?.hri || 0)));
-      setWard((w) => w || [...ids].sort((a, b) => (wardById[b]?.hri || 0) - (wardById[a]?.hri || 0))[0]);
-      ids.forEach((id) => plannerQueue.markConsumed(id));
-    };
+    const pull = () => { const ids = plannerQueue.getUnconsumed().map((i) => i.sector); if (!ids.length) return; setTabs((t) => top([...t, ...ids])); setWard((w) => w || top(ids)[0]); ids.forEach((id) => plannerQueue.markConsumed(id)); };
     pull(); return plannerQueue.subscribe(pull);
   }, []);
-
+  const pick = (id) => { if (!id) return; setWard(id); setTabs((t) => top([...t, id])); };
+  const asked = loc.state && loc.state.t; useEffect(() => { if (loc.state && loc.state.ward) pick(loc.state.ward); }, [asked]);
+  // A printed plan carries the full procedure, so open those sections while printing.
+  useEffect(() => {
+    let opened = [];
+    const before = () => { opened = [...document.querySelectorAll('article.on details:not([open])')]; opened.forEach((d) => { d.open = true; }); };
+    const after = () => { opened.forEach((d) => { d.open = false; }); opened = []; };
+    window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
+    return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+  }, []);
   useEffect(() => { if (ward) window.dispatchEvent(new CustomEvent('aheadly-ward-selected', { detail: { wardId: ward } })); }, [ward]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('aheadly-ward-deselected')); }, []);
 
-  const impactOf = useCallback((id, ids) => {
-    if (!ids || !ids.length) return null;
-    const names = mapSectorInterventions(id).filter((a) => ids.includes(a.id)).map((a) => a.name);
-    return calculateImpact(id, names);
-  }, []);
-
-  const values = useMemo(() => {
-    const over = {};
-    Object.entries(landed).forEach(([id, ids]) => { const im = impactOf(id, ids); if (im) over[id] = { level: 'ACTED', score: im.projectedHRI }; });
-    const v = hriValues(over); Object.keys(over).forEach((id) => { v[id].word = 'Projected'; }); return v;
-  }, [landed, impactOf]);
-
-  const data = ward ? getSectorDataByName(ward) : null;
-  const actions = useMemo(() => (ward ? mapSectorInterventions(ward) : []), [ward]);
-  const mine = (ward && plans[ward]) || [];
-  const done = (ward && landed[ward]) || [];
-  const impact = ward ? impactOf(ward, done) : null;
-  const item = actions.find((a) => a.id === detail);
-
-  const send = useCallback((id, list) => {
-    if (!list.length) return;
-    setPlans((p) => ({ ...p, [id]: [...new Set([...(p[id] || []), ...list.map((a) => a.id)])] }));
-    const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setLogs((l) => [...list.map((a) => ({ k: `${Date.now()}${a.id}`, t: `${at}  ${a.name}, ${wardNo(id)}` })), ...l]);
-    sound.play('tick');
-    const f = field.current;
-    const land = (a) => setLanded((p) => ({ ...p, [id]: [...new Set([...(p[id] || []), a.id])] }));
-    if (!f) { list.forEach(land); return; }
-    list.forEach((a, i) => f.dispatch([CONTROL_ROOM.lng, CONTROL_ROOM.lat], id, { delay: i * 420, onArrive: () => { sound.play('cool'); f.cool(id, C.teal, { onDone: () => land(a) }); } }));
-  }, []);
-  const undo = (aid) => { const drop = (p) => ({ ...p, [ward]: (p[ward] || []).filter((x) => x !== aid) }); setPlans(drop); setLanded(drop); };
-  const pick = useCallback((id) => { if (id) { setWard(id); setDetail(null); } }, []);
+  const recs = useMemo(() => (ward ? recommendationsFor(ward, tables) : []), [ward, tables]);
+  const data = ward ? getSectorDataByName(ward) : null; const mine = (ward && plans[ward]) || []; const chosen = recs.filter((a) => mine.includes(a.id));
+  const impact = chosen.some((a) => a.hriReduction) ? calculateImpact(ward, chosen.map((a) => a.name)) : null;
+  const shownHri = impact ? impact.projectedHRI : data ? data.hri : 0;
+  const toggle = (a) => {
+    const on = mine.includes(a.id); setPlans((p) => ({ ...p, [ward]: on ? mine.filter((x) => x !== a.id) : [...mine, a.id] }));
+    setLogs((l) => [{ k: `${Date.now()}${a.id}`, t: `${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}: ${a.title} ${on ? 'removed from' : 'added to'} ${wardNo(ward)} plan` }, ...l]);
+  };
+  const leads = [...new Set(chosen.map((a) => a.lead).filter(Boolean))]; const unset = chosen.filter((a) => !a.lead).length;
 
   return (
-    <Page>
-      <Header>
-        <h1>Send teams. See the ward cool.</h1>
-        <div className="sub"><span>Choose actions for a ward and compare its score before and after.</span><IllustrativeTag>Projected, illustrative</IllustrativeTag></div>
-      </Header>
-      {tabs.length > 0 && (
-        <Loaded aria-label="Wards in this plan">
-          {tabs.map((id) => <Chip key={id} $on={id === ward}><button aria-pressed={id === ward} onClick={() => pick(id)}><i style={{ background: (landed[id] || []).length ? C.teal : RISK[wardById[id]?.level || 'LOW'].color }} />{wardNo(id)}{(landed[id] || []).length > 0 && ', team sent'}</button><button aria-label={`Remove ${wardNo(id)} from plan`} onClick={() => setTabs((t) => t.filter((x) => x !== id))}><FiX size={14} /></button></Chip>)}
-        </Loaded>
-      )}
-      <Body>
-        <Stage>
-          <MapBox>
-            <MapContainer center={[17.6599, 75.9064]} zoom={12} zoomSnap={0.25} zoomDelta={0.5} minZoom={10} style={{ height: '100%', width: '100%' }}>
-              <TileLayer className="cue-tiles" url={DARK_TILES(CARTO_KEY)} attribution={TILE_CREDIT} />
-              <FitCity geo={geo} pad={16} />
-              <LeafletWardField geo={geo} values={values} markers={MARKERS} selected={ward} onSelect={pick} fieldRef={field} ambient={false} />
-            </MapContainer>
-          </MapBox>
-          <Score aria-live="polite">
-            <div><div className="l">{ward ? `${wardNo(ward)} now` : 'Score now'}</div><div className="n">{ward ? <NumberTicker key={ward} value={wardById[ward].hri} duration={500} /> : <Blank />}</div></div>
-            <FiArrowRight className="ar" aria-hidden="true" />
-            <div><div className="l">Projected</div><div className="n" style={{ color: impact ? C.teal : C.inkLine }}>{impact ? <NumberTicker value={impact.projectedHRI} duration={800} /> : <Blank />}</div></div>
-            <div className="txt">{impact ? <><b>{impact.reduction} points lower within {impact.timelineDays} days.</b> {impact.caseReduction}% fewer cases projected with {impact.appliedCount} of {impact.totalInterventions} actions. This is a model estimate, not a measured result.</> : ward ? 'Send a team to see the projected score.' : 'Pick a ward on the map or from the list.'}</div>
-          </Score>
-        </Stage>
-        <Side>
-          <Sec>
-            <Select aria-label="Choose a ward" value={ward || ''} onChange={(e) => pick(e.target.value)}><option value="" disabled>Choose a ward</option>{[...WARDS].sort((a, b) => a.id.localeCompare(b.id)).map((w) => <option key={w.id} value={w.id}>{w.no}{w.label && `, ${w.label}`}: {w.hri}, {RISK[w.level].word}</option>)}</Select>
-            {!ward && <div style={{ marginTop: 20 }}><h3 aria-level={2}>Start with the highest scores</h3>{WARDS.slice(0, 3).map((w) => <Button key={w.id} $v="line" $block style={{ marginTop: 8, justifyContent: 'space-between' }} onClick={() => pick(w.id)}><span>{w.no}, {w.label}</span><span>{w.hri}</span></Button>)}</div>}
-          </Sec>
-          {ward && data && (
-            <>
-              <Sec>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}><h2>Actions for {wardNo(ward)}</h2><RiskBadge level={bandForScore(data.hri)} /></div>
-                {actions.filter((a) => !mine.includes(a.id)).length > 1 && <Button $block onClick={() => send(ward, actions.filter((a) => !mine.includes(a.id)))}><FiSend size={16} /> Send all {actions.filter((a) => !mine.includes(a.id)).length} teams</Button>}
-                <ul style={{ listStyle: 'none', marginTop: 16 }}>
-                  {actions.map((a) => {
-                    const Icon = iconFor(a.name); const sent = mine.includes(a.id); const arrived = done.includes(a.id);
-                    return (
-                      <Act key={a.id} $done={arrived}>
-                        <span className="ic">{arrived ? <FiCheck size={20} /> : <Icon size={19} />}</span>
-                        <div><h4>{a.name}</h4><p>{a.description}</p></div>
-                        <div className="row">
-                          {!sent && <Button $v="ink" onClick={() => send(ward, [a])}>Send team{a.hriReduction ? `, −${a.hriReduction}` : ''}</Button>}
-                          {sent && <Button $v="line" disabled={!arrived} onClick={() => undo(a.id)}>{arrived ? <><FiRotateCcw size={15} /> Undo</> : 'On the way'}</Button>}
-                          <Button $v="line" onClick={() => setDetail(a.id)} aria-label={`Details for ${a.name}`}><FiInfo size={15} /> Details</Button>
-                        </div>
-                      </Act>
-                    );
-                  })}
-                </ul>
-              </Sec>
-              <Sec>
-                <h3 aria-level={2}>What is driving the score</h3>
-                {[...(data.contributors || [])].sort((a, b) => (b.score || 0) - (a.score || 0)).map((c) => <div key={c.source} style={{ marginBottom: 14 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, fontWeight: 700 }}><span>{c.source}</span><span>{(c.score || 0).toFixed(1)} of {(c.max || 0).toFixed(1)}</span></div><Bar $v={c.max ? Math.min(1, (c.score || 0) / c.max) : 0}><i /></Bar><div style={{ fontSize: 13, color: C.grey }}>{c.note}</div></div>)}
-                <h3 style={{ marginTop: 22 }}>Main reasons</h3>
-                <ul style={{ paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{(data.primaryRiskDrivers || []).map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
-              </Sec>
-            </>
-          )}
-          {logs.length > 0 && <Sec><h3 aria-level={2}>Activity in this session</h3><ul style={{ listStyle: 'none', fontSize: 13, color: C.grey }}>{logs.map((l) => <li key={l.k} style={{ padding: '6px 0' }}>{l.t}</li>)}</ul></Sec>}
-        </Side>
-      </Body>
+    <>
+      <PageHead className="row no-print"><div><h1>Intervention planning</h1><p>Compare recommended interventions for a ward, check the evidence and resources, and prepare a plan for approval.</p></div></PageHead>
+      <Section className="no-print" style={{ paddingTop: 8 }}>
+        <Pick>
+          <div style={{ maxWidth: '100%', minWidth: 0 }}><label htmlFor="pl-ward">Ward</label><select id="pl-ward" value={ward || ''} onChange={(e) => pick(e.target.value)}><option value="" disabled>Select a ward</option>{WARDS.map((w) => <option key={w.id} value={w.id}>{wardName(w.id)} (HRI {w.hri}, {RISK[w.level].word.toLowerCase()})</option>)}</select></div>
+          {tabs.length > 0 && <Chips role="group" aria-label="Wards in planning">{tabs.map((id) => <span key={id} className={id === ward ? 'on' : ''}><button type="button" aria-pressed={id === ward} onClick={() => setWard(id)}>{wardNo(id)}, {(plans[id] || []).length} selected</button><IconButton aria-label={`Remove ${wardNo(id)} from planning`} onClick={() => { const rest = tabs.filter((x) => x !== id); setTabs(rest); setPlans((p) => ({ ...p, [id]: [] })); if (id === ward) setWard(rest[0] || null); }}><FiX size={14} /></IconButton></span>)}</Chips>}
+        </Pick>
+      </Section>
 
-      <Dialog open={!!item} onClose={() => setDetail(null)} title={item ? item.name : ''} width={600}>
-        {item && <div style={{ padding: 24, display: 'grid', gap: 20, maxHeight: '72vh', overflowY: 'auto' }}>
-          <p>{item.description}</p>
-          <div><h3 style={{ fontSize: 16, marginBottom: 8 }}>Steps</h3><ol style={{ paddingLeft: 20 }}>{(item.executionSteps || []).map((s) => <li key={s} style={{ marginBottom: 6 }}>{s}</li>)}</ol></div>
-          <div><h3 style={{ fontSize: 16, marginBottom: 8 }}>Why this ward</h3><ul style={{ paddingLeft: 20 }}>{item.riskDrivers.map((s) => <li key={s} style={{ marginBottom: 6 }}>{s}</li>)}</ul></div>
-          <div style={{ background: C.ink, color: C.cream, padding: 18, fontWeight: 700 }}>{String(item.expectedHealthImpact || '').replace('→ ~', 'to about ')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}><div><div style={{ fontSize: 13, color: C.grey }}>Effort</div><b>{item.effort}</b></div><div><div style={{ fontSize: 13, color: C.grey }}>Paid from</div><b>{item.costCategory}</b></div></div>
-          {!mine.includes(item.id) ? <Button data-autofocus onClick={() => { setDetail(null); send(ward, [item]); }}>Send team <FiArrowRight /></Button> : <Button $v="ink" onClick={() => setDetail(null)}>Close</Button>}
-        </div>}
-      </Dialog>
-    </Page>
+      {!ward && <Section><h2>No ward selected</h2><Lead>Select any ward above, or start with one of the three highest on the Health Risk Index.</Lead><Start>{WARDS.slice(0, 3).map((w) => <Go key={w.id} type="button" onClick={() => pick(w.id)}><div className="s"><WardShape id={w.id} color={RISK[w.level].color} size={170} /></div><b>{w.label || w.no}</b><span className="m">{w.no}. HRI {w.hri}, {RISK[w.level].word.toLowerCase()} risk</span><br /><span className="g">Plan for {w.no}<FiArrowRight size={16} aria-hidden="true" /></span></Go>)}</Start></Section>}
+
+      {ward && data && (
+        <Section>
+          <Grid>
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 12 }}><h2 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-.022em' }}>{wardName(ward)}</h2><RiskBadge level={bandForScore(data.hri)}>{RISK[bandForScore(data.hri)].word} risk</RiskBadge></div>
+              <MetricGrid $min="180px" style={{ marginBottom: 24 }}><Metric k="hri" Icon={LAYER_ICON.hri} value={data.hri} note={data.hri >= 65 ? 'Above the response threshold of 65' : 'Below the response threshold of 65'} /><Metric k="cases" name={`Reported ${data.disease.toLowerCase()} cases`} Icon={diseaseIcon(data.disease)} value={data.cases} note={`Trend: ${trendWord(data.trend).toLowerCase()}`} /><Metric k="reports" Icon={LAYER_ICON.community} value={(tables.reports[ward] || {}).count || 0} /></MetricGrid>
+              <h2 style={{ fontSize: 21, letterSpacing: '-.018em' }}><span className="no-print">Recommended</span><span className="only-print">Selected</span> interventions</h2><Lead style={{ marginBottom: 14 }}>Projected effects are planning assumptions set by the project team. They have not been tested in Solapur.</Lead>
+              {recs.map((a, i) => <Recommendation key={a.id} a={a} n={i + 1} ward={ward} on={mine.includes(a.id)} onToggle={() => toggle(a)} />)}
+            </div>
+            <Plan>
+              <header><h2>{wardName(ward)}: draft intervention plan</h2><IllustrativeTag>Illustrative. Not for operational use</IllustrativeTag></header>
+              <div className="in" aria-live="polite">
+                <div className="no-print"><div className="now"><WardShape id={ward} color={RISK[bandForScore(shownHri)].color} size={104} /><div><span>{impact ? 'Projected HRI with this plan' : 'HRI today'}</span><div className="v">{shownHri}</div>{impact && <span style={{ margin: '5px 0 0' }}>Today: {data.hri}</span>}</div></div>
+                <RiskScale key={ward} value={shownHri} from={data.hri} level={bandForScore(shownHri)} /><div style={{ height: 14 }} /></div>
+                {!chosen.length ? <p>No interventions selected. Add an intervention to see its combined effect and requirements.</p> : (
+                  <>
+                    <div className="r"><span>Interventions</span><b>{chosen.length} of {recs.length}</b></div>
+                    <div className="r"><span>HRI today</span><b>{data.hri}, {RISK[bandForScore(data.hri)].word.toLowerCase()}</b></div>
+                    <div className="r"><span>Projected HRI</span><b>{impact ? `${impact.projectedHRI}, ${RISK[bandForScore(impact.projectedHRI)].word.toLowerCase()}` : 'Not quantified'}</b></div>
+                    <div className="r"><span>Projected case reduction</span><b>{impact ? `${impact.caseReduction}%` : 'Not quantified'}</b></div>
+                    <div className="r"><span>Time to effect</span><b>{impact ? `About ${impact.timelineDays} days` : NOT_SET}</b></div>
+                    <h3>Selected interventions</h3><MotionConfig reducedMotion="user"><ul className="sel">{chosen.map((a) => { const I = actionIcon(a.name); return <motion.li key={a.id} layout="position" initial={{ opacity: 0, x: -26, scale: 0.94 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={SPRING}><i><I size={19} aria-hidden="true" /></i>{a.title}<em>{a.hriReduction ? `−${a.hriReduction}` : ''}</em></motion.li>; })}</ul></MotionConfig>
+                    <h3>Departments to notify</h3><ul>{leads.map((d) => <li key={d}>{d}</li>)}{unset > 0 && <li>{unset} {unset === 1 ? 'intervention has' : 'interventions have'} no lead department yet</li>}</ul>
+                    <h3>Before approval</h3><ul style={{ marginBottom: 14 }}><li>Confirm staff and equipment with each department</li><li>Obtain a cost estimate</li></ul>
+                    <Button className="no-print" $block onClick={() => window.print()}>Print {wardNo(ward)} plan</Button>
+                  </>
+                )}
+                <p style={{ marginTop: 12 }}>This is a draft for review. It does not issue a work order or notify any department, and it is cleared when the page is reloaded.</p>
+              </div>
+            </Plan>
+          </Grid>
+          {logs.length > 0 && <Panel className="no-print" style={{ marginTop: 24 }}><header><h2>Changes in this session</h2></header><ul className="in" style={{ listStyle: 'none', fontSize: 14, color: T.grey, display: 'grid', gap: 6 }}>{logs.map((l) => <li key={l.k}>{l.t}</li>)}</ul></Panel>}
+        </Section>
+      )}
+    </>
   );
-};
-export default InterventionPlanner;
+}

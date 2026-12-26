@@ -2,21 +2,26 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useNavigate } from 'react-router-dom';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
-import { toast } from 'react-hot-toast';
-import { FiArrowRight, FiCheck, FiSend, FiMap } from 'react-icons/fi';
 import PlannerPill from '../components/common/PlannerPill';
 import { plannerQueue } from '../services/plannerState';
-import { C, RISK } from '../cue/tokens';
-import { Button, IllustrativeTag, NumberTicker, RiskBadge } from '../cue/ui';
-import { PageHead, Section, Lead, Tabs } from '../cue/Page';
-import StaticField from '../cue/map/StaticField';
-import OutbreakReplay from '../cue/OutbreakReplay';
-import { REPLAY_WARD } from '../cue/replay';
-import { WARDS, wardById, wardNo, profileOf, loadGeo } from '../cue/map/wardModel';
+import { FiCheck } from 'react-icons/fi';
+import { TbVirus } from 'react-icons/tb';
+import { BANDS, RISK } from '../cue/tokens';
+import { T } from '../cue/theme';
+import { Segmented } from '../cue/glass';
+import { actionIcon, diseaseIcon } from '../cue/glass/icons';
+import WardShape, { useGeo } from '../cue/WardShape';
 import { useReduced } from '../cue/motion';
+import { Button, IllustrativeTag, RiskBadge } from '../cue/ui';
+import { PageHead, Panel, Section, Lead } from '../cue/Page';
+import { recommendationsFor } from '../cue/recommend';
+import useWardData from '../cue/useWardData';
+import StaticField from '../cue/map/StaticField';
+import ScenarioComparison from '../cue/OutbreakReplay';
+import { WARDS, wardById, wardName, wardNo, profileOf } from '../cue/map/wardModel';
 
 // Outbreak likelihood (%) per ward and disease. Illustrative.
-const WARD_PREDICTIONS = {
+export const WARD_PREDICTIONS = {
   "Sector-01": { dengue: 72, malaria: 45, gastro: 38, respiratory: 25 },
   "Sector-02": { dengue: 55, malaria: 30, gastro: 62, respiratory: 40 },
   "Sector-03": { dengue: 88, malaria: 55, gastro: 28, respiratory: 20 },
@@ -35,32 +40,7 @@ const WARD_PREDICTIONS = {
   "Sector-16": { dengue: 38, malaria: 25, gastro: 60, respiratory: 50 },
 };
 
-const ALERTS = [
-  {
-    ward: "Sector-03",
-    disease: "Dengue",
-    risk: "CRITICAL",
-    probability: 88,
-    days: 7,
-    actions: ["Deploy fogging within 48h", "Issue boil-water advisory", "Alert ASHA workers"],
-  },
-  {
-    ward: "Sector-10",
-    disease: "Dengue",
-    risk: "HIGH",
-    probability: 82,
-    days: 7,
-    actions: ["Drain desilting priority", "Targeted fogging", "Community advisory"],
-  },
-  {
-    ward: "Sector-07",
-    disease: "Dengue",
-    risk: "HIGH",
-    probability: 78,
-    days: 7,
-    actions: ["Source reduction campaign", "Mobile health camp"],
-  },
-];
+const PRIORITY = ['Sector-03', 'Sector-10', 'Sector-07'];
 
 const generateTimelineData = (disease, sectorId) => {
   const baseValues = { dengue: 12, malaria: 8, gastro: 6, respiratory: 10 };
@@ -94,7 +74,8 @@ const generateTimelineData = (disease, sectorId) => {
   return data;
 };
 
-const DISEASES = [['all', 'All'], ['dengue', 'Dengue'], ['malaria', 'Malaria'], ['gastro', 'Gastro'], ['respiratory', 'Respiratory']];
+const DISEASES = [['all', 'All diseases'], ['dengue', 'Dengue'], ['malaria', 'Malaria'], ['gastro', 'Gastroenteritis'], ['respiratory', 'Respiratory']];
+const nameOf = (k) => (k === 'all' ? 'any disease' : DISEASES.find((d) => d[0] === k)[1].toLowerCase());
 const probOf = (id, disease, win) => {
   const w = WARD_PREDICTIONS[id]; if (!w) return 40;
   const base = disease === 'all' ? Math.max(w.dengue, w.malaria, w.gastro, w.respiratory) : w[disease];
@@ -102,93 +83,71 @@ const probOf = (id, disease, win) => {
 };
 const bandOf = (p) => (p < 30 ? 'LOW' : p < 50 ? 'MODERATE' : p < 70 ? 'HIGH' : 'CRITICAL');
 
-const Stage = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: ${C.ink}; color: ${C.cream}; margin-top: 24px; @media (max-width: 1024px) { grid-template-columns: 1fr; }`;
-const MapBox = styled.div`height: 540px; @media (max-width: 640px) { height: 360px; }`;
-const Info = styled.div`padding: 28px; min-width: 0; border-left: 1px solid ${C.inkLine}; h3 { font-size: 24px; font-weight: 900; letter-spacing: -0.04em; margin: 0; } .p { font-size: 84px; font-weight: 900; letter-spacing: -0.07em; line-height: .85; margin: 18px 0 12px -4px; } .p small { font-size: 34px; letter-spacing: -0.04em; } @media (max-width: 1024px) { border-left: 0; border-top: 1px solid ${C.inkLine}; } @media (max-width: 640px) { padding: 22px 16px; }`;
-const Keys = styled.div`display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; font-weight: 600; span { display: inline-flex; gap: 8px; align-items: center; } i { display: block; }`;
-const Alerts = styled.div`margin-top: 26px; border-top: 2px solid ${C.ink};`;
-const Row = styled.article`display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px 28px; align-items: center; padding: 22px 0; border-bottom: 1px solid ${C.line}; .p { font-size: 54px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; } h3 { font-size: 20px; margin: 0; } p { font-size: 15px; color: ${C.grey}; margin-top: 4px; } .b { display: flex; gap: 8px; flex-wrap: wrap; } @media (max-width: 860px) { grid-template-columns: 84px minmax(0, 1fr); .b { grid-column: 1 / -1; } .p { font-size: 42px; } }`;
-const Tip = styled.div`background: ${C.cream}; color: ${C.ink}; padding: 9px 12px; font-size: 13px; font-weight: 700; line-height: 1.5;`;
-const ChartTip = ({ active, payload, label }) => { if (!active || !payload || !payload.length) return null; const d = payload[0].payload; return <Tip>{label}<br />{d.historical != null ? `${d.historical} cases` : `${d.predicted} forecast, ${d.lower} to ${d.upper}`}</Tip>; };
-
+const RANGE = { LOW: 'under 30%', MODERATE: '30 to 49%', HIGH: '50 to 69%', CRITICAL: '70% and above' };
+const Stage = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); }`;
+const MapBox = styled.div`height: 430px; @media (max-width: 640px) { height: 330px; }`;
+const Keys = styled.div`display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; span { display: inline-flex; gap: 7px; align-items: center; } i { display: block; } .sw { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.22); }`;
+const Tip = styled.div`background: rgba(29,29,31,.92); color: #fff; border-radius: 11px; padding: 8px 12px; font-size: 13px; line-height: 1.5;`;
+const ChartTip = ({ active, payload, label }) => { if (!active || !payload || !payload.length) return null; const d = payload[0].payload; return <Tip>{label}<br />{d.historical != null ? `${d.historical} cases reported` : `${d.predicted} cases forecast (range ${d.lower} to ${d.upper})`}</Tip>; };
 const useInPlan = () => { const [s, set] = useState(() => plannerQueue.items.map((i) => i.sector)); useEffect(() => plannerQueue.subscribe((items) => set(items.map((i) => i.sector))), []); return s; };
+const First = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px;`;
+const Prep = styled(Panel)`display: flex; flex-direction: column; padding: 18px; .top { display: flex; gap: 14px; align-items: center; } h3 { font-size: 17px; font-weight: 650; letter-spacing: -.012em; line-height: 1.3; } .top p { font-size: 13px; color: ${T.grey}; } .top b { display: block; font-size: 34px; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; } ul { list-style: none; margin: 14px 0 18px; display: grid; gap: 9px; font-size: 14px; line-height: 1.35; } li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; } li svg { color: ${T.action}; } > :last-child { margin-top: auto; }`;
+const DIS_ICON = { all: TbVirus, dengue: diseaseIcon('dengue'), malaria: diseaseIcon('malaria'), gastro: diseaseIcon('diarrhoea'), respiratory: diseaseIcon('respiratory') };
 
 const FutureOverview = () => {
-  const [geo, setGeo] = useState(null);
-  const [disease, setDisease] = useState('dengue');
-  const [win, setWin] = useState('7');
-  const [ward, setWard] = useState('Sector-03');
-  const nav = useNavigate(); const reduced = useReduced(); const inPlan = useInPlan();
-  useEffect(() => { let on = true; loadGeo().then((g) => on && setGeo(g)).catch((e) => console.error('Ward boundaries failed to load', e)); return () => { on = false; }; }, []);
-
-  const values = useMemo(() => Object.fromEntries(WARDS.map((w) => { const p = probOf(w.id, disease, win); const b = bandOf(p); return [w.id, { color: RISK[b].color, level: b, label: `${p}%`, word: RISK[b].word }]; })), [disease, win]);
+  const geo = useGeo(); const [disease, setDisease] = useState('dengue'); const [win, setWin] = useState('7'); const [ward, setWard] = useState('Sector-03'); const [hot, setHot] = useState(null);
+  const nav = useNavigate(); const inPlan = useInPlan(); const tables = useWardData(); const still = useReduced();
+  const values = useMemo(() => Object.fromEntries(WARDS.map((w) => { const p = probOf(w.id, disease, win); return [w.id, { color: RISK[bandOf(p)].color, label: `${p}%` }]; })), [disease, win]);
   const line = disease === 'all' ? 'dengue' : disease;
   const data = useMemo(() => generateTimelineData(line, ward).map((d) => ({ ...d, band: d.lower == null ? null : [d.lower, d.upper] })), [line, ward]);
-  const today = (data.find((d) => d.isToday) || {}).date;
-  const p = probOf(ward, disease, win);
-  const add = (id) => plannerQueue.add(profileOf(id));
+  const today = (data.find((d) => d.isToday) || {}).date; const p = probOf(ward, disease, win); const h = hot && hot !== ward ? hot : null;
+  const planBtn = (id, v, block) => (inPlan.includes(id) ? <Button $v="line" $block={block} onClick={() => nav('/intervention-planner', { state: { ward: id, t: Date.now() } })}><FiCheck size={16} aria-hidden="true" />Open {wardNo(id)} plan</Button> : <Button $v={v} $block={block} onClick={() => plannerQueue.add(profileOf(id))}>Add {wardNo(id)} to planning</Button>);
+  const draw = { isAnimationActive: !still, animationDuration: 650, animationEasing: 'ease-out' };
 
   return (
     <>
-      <PageHead>
-        <h1 style={{ maxWidth: 'none' }}>See it before the hospitals do</h1>
-        <p>Watch how separate signals add up to an outbreak, then check which wards are likely to be next.</p>
-      </PageHead>
-      <OutbreakReplay geo={geo} reduced={reduced} actions={<>
-        <Button onClick={() => (inPlan.includes(REPLAY_WARD) ? nav('/intervention-planner') : add(REPLAY_WARD))}>{inPlan.includes(REPLAY_WARD) ? <><FiCheck /> In the planner. Open it</> : `Add ${wardNo(REPLAY_WARD)} to the planner`} <FiArrowRight /></Button>
-        <Button $v="lineInk" onClick={() => nav('/digital-twin', { state: { ward: REPLAY_WARD, t: Date.now() } })}><FiMap /> See it on the ward map</Button></>} />
-
+      <PageHead><h1>Outbreak forecast</h1><p>Likelihood of an outbreak in each ward over the next 7 or 14 days. No forecasting model is running; all values are illustrative.</p></PageHead>
       <Section>
-        <div className="sechead"><h2>Where the next outbreak is likely</h2><Lead>Chance of an outbreak by ward. Pick a disease and a window, then choose a ward.</Lead></div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 20, alignItems: 'center' }}>
-          <Tabs role="group" aria-label="Disease">{DISEASES.map(([k, t]) => <button key={k} aria-pressed={disease === k} onClick={() => setDisease(k)}>{t}</button>)}</Tabs>
-          <Tabs role="group" aria-label="Forecast window">{['7', '14'].map((w) => <button key={w} aria-pressed={win === w} onClick={() => setWin(w)}>{w} days</button>)}</Tabs>
-          <IllustrativeTag>Illustrative forecast</IllustrativeTag>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <Segmented inset label="Disease" value={disease} onChange={setDisease} items={DISEASES.map(([k, t]) => { const I = DIS_ICON[k]; return [k, <><I className="ic" size={17} aria-hidden="true" />{t}</>]; })} />
+          <Segmented inset label="Forecast period" value={win} onChange={setWin} items={[['7', 'Next 7 days'], ['14', 'Next 14 days']]} />
         </div>
         <Stage>
-          <MapBox><StaticField geo={geo} values={values} selected={ward} onSelect={setWard} pad={22} label="Outbreak likelihood by ward. Use the ward list to choose a ward." /></MapBox>
-          <Info>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><h3>{wardNo(ward)}{wardById[ward].label && <span style={{ color: C.greyInk, fontWeight: 600 }}> {wardById[ward].label}</span>}</h3>
-              <select aria-label="Choose a ward" value={ward} onChange={(e) => setWard(e.target.value)} style={{ background: C.ink2, color: C.cream, borderColor: C.inkLine, minHeight: 44, padding: '0 10px', fontSize: 14, fontWeight: 700 }}>{Object.keys(WARD_PREDICTIONS).map((s) => <option key={s} value={s}>{wardNo(s)}</option>)}</select></div>
-            <div className="p"><NumberTicker value={p} duration={600} /><small>%</small></div>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 14, fontWeight: 700, marginBottom: 22 }}><RiskBadge level={bandOf(p)} /><span>{disease === 'all' ? 'any disease' : disease}, next {win} days</span><span style={{ color: C.greyInk }}>Health risk index {wardById[ward].hri}</span></div>
-            <Keys style={{ marginBottom: 8 }}><span><i style={{ width: 18, height: 3, background: C.cream }} />Cases, last 30 days</span><span><i style={{ width: 18, height: 0, borderTop: `3px dashed ${C.orange}` }} />Forecast</span><span><i style={{ width: 14, height: 12, background: '#5A3D16' }} />Range</span></Keys>
-            <div style={{ height: 220 }} role="img" aria-label={`${line} cases in ${wardNo(ward)}: 30 days of history and a 14 day forecast`}>
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={data} margin={{ top: 18, right: 4, bottom: 0, left: -26 }}>
-                  <CartesianGrid vertical={false} stroke={C.inkLine} />
-                  <XAxis dataKey="date" tick={{ fontSize: 12, fill: C.greyInk }} interval={8} tickLine={false} axisLine={{ stroke: C.inkLine }} />
-                  <YAxis tick={{ fontSize: 12, fill: C.greyInk }} tickLine={false} axisLine={false} />
-                  <Tooltip content={<ChartTip />} cursor={{ stroke: C.greyInk }} />
-                  <ReferenceLine x={today} stroke={C.greyInk} strokeDasharray="3 4" label={{ value: 'Today', position: 'top', fontSize: 12, fill: C.cream, fontWeight: 700 }} />
-                  <Area dataKey="band" stroke="none" fill="#5A3D16" isAnimationActive={!reduced} /><Line dataKey="historical" stroke={C.cream} strokeWidth={2.5} dot={false} isAnimationActive={!reduced} /><Line dataKey="predicted" stroke={C.orange} strokeWidth={3} strokeDasharray="6 5" dot={false} isAnimationActive={!reduced} />
-                </ComposedChart>
-              </ResponsiveContainer>
+          <Panel><header><h2>Outbreak likelihood by ward</h2><IllustrativeTag /></header><div className="in"><MapBox><StaticField geo={geo} values={values} selected={ward} onSelect={setWard} hover={hot} onHover={setHot} pad={16} label="Outbreak likelihood by ward. Use the ward menu to choose a ward." /></MapBox><div style={{ fontSize: 14, minHeight: 24, textAlign: 'center', color: T.grey }}>{h ? `${wardName(h)}: ${probOf(h, disease, win)}%. Select to compare.` : 'Select a ward to see its forecast.'}</div><Keys style={{ marginTop: 10, justifyContent: 'center' }}>{BANDS.slice(1).map((k) => <span key={k}><i className="sw" style={{ background: RISK[k].color }} />{RISK[k].word}, {RANGE[k]}</span>)}</Keys></div></Panel>
+          <Panel>
+            <header><h2>{wardName(ward)}</h2><select aria-label="Select a ward" value={ward} onChange={(e) => setWard(e.target.value)} style={{ minHeight: 40, padding: '0 12px', fontSize: 14, borderRadius: 11, borderColor: 'var(--t-field)' }}>{Object.keys(WARD_PREDICTIONS).map((s) => <option key={s} value={s}>{wardNo(s)}</option>)}</select></header>
+            <div className="in">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginBottom: 14 }}>
+                <WardShape id={ward} color={RISK[bandOf(p)].color} size={112} />
+                <div style={{ minWidth: 0 }}><div style={{ fontSize: 14, color: T.grey, lineHeight: 1.4 }}>Likelihood of an outbreak of {nameOf(disease)}, next {win} days</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', alignItems: 'center', margin: '4px 0' }}><span style={{ fontSize: 46, fontWeight: 700, letterSpacing: '-.045em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{p}%</span><RiskBadge level={bandOf(p)}>{RISK[bandOf(p)].word} likelihood</RiskBadge></div>
+                  <div style={{ fontSize: 14 }}>Health Risk Index today: {wardById[ward].hri} out of 100</div></div>
+              </div>
+              <h3 style={{ fontSize: 14, marginBottom: 6 }}>Daily {nameOf(line)} cases</h3>
+              <Keys><span><i style={{ width: 18, height: 3, borderRadius: 2, background: T.ink }} />Reported, last 30 days</span><span><i style={{ width: 18, height: 0, borderTop: `3px dashed ${T.action}` }} />Forecast</span><span><i className="sw" style={{ background: 'var(--t-water)', opacity: 0.4 }} />Forecast range, ±25%</span></Keys>
+              <div style={{ height: 230, marginTop: 8 }} role="img" aria-label={`${nameOf(line)} cases in ${wardNo(ward)}: 30 days of history and a 14 day forecast`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={data} margin={{ top: 20, right: 6, bottom: 0, left: -24 }}>
+                    <CartesianGrid vertical={false} stroke={T.line} /><XAxis dataKey="date" tick={{ fontSize: 12, fill: T.grey }} interval={8} tickLine={false} axisLine={{ stroke: T.edge }} /><YAxis tick={{ fontSize: 12, fill: T.grey }} tickLine={false} axisLine={false} />
+                    <Tooltip content={<ChartTip />} cursor={{ stroke: T.grey }} /><ReferenceLine x={today} stroke={T.grey} strokeDasharray="3 3" label={{ value: 'Today', position: 'top', fontSize: 12, fill: T.ink }} />
+                    <Area dataKey="band" type="monotone" stroke="none" fill="var(--t-water)" fillOpacity={0.24} {...draw} /><Line dataKey="historical" type="monotone" stroke={T.ink} strokeWidth={2.5} dot={false} {...draw} /><Line dataKey="predicted" type="monotone" stroke={T.action} strokeWidth={2.5} strokeDasharray="6 4" dot={false} {...draw} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <div style={{ marginTop: 16 }}>{planBtn(ward, 'primary', true)}</div>
             </div>
-          </Info>
+          </Panel>
         </Stage>
       </Section>
 
       <Section>
-        <div className="sechead"><h2>Wards to act on this week</h2></div>
-        <Alerts>
-          {ALERTS.map((a) => {
-            const added = inPlan.includes(a.ward);
-            return (
-              <Row key={a.ward}>
-                <div className="p">{a.probability}%</div>
-                <div><h3>{wardNo(a.ward)}, {a.disease.toLowerCase()} within {a.days} days</h3><p>{a.actions.join('. ')}.</p></div>
-                <div className="b"><Button onClick={() => (added ? nav('/intervention-planner') : add(a.ward))}>{added ? <><FiCheck /> In the planner</> : 'Send to planner'}</Button><Button $v="line" onClick={() => toast(`Demo only. No alert was sent for ${wardNo(a.ward)}.`)}><FiSend size={15} /> Try an alert</Button></div>
-              </Row>
-            );
-          })}
-        </Alerts>
+        <h2>Wards to prepare first</h2><Lead style={{ marginBottom: 14 }}>Highest dengue likelihood in the next 7 days.</Lead>
+        <First>{PRIORITY.map((id) => { const q = WARD_PREDICTIONS[id].dengue; return (
+          <Prep as="article" key={id}><div className="top"><WardShape id={id} color={RISK[bandOf(q)].color} size={88} /><div><h3>{wardName(id)}</h3><b>{q}%</b><p>Dengue likelihood. HRI today: {wardById[id].hri}</p></div></div>
+            <ul aria-label="Recommended interventions">{recommendationsFor(id, tables).slice(0, 3).map((a) => { const I = actionIcon(a.name); return <li key={a.id}><I size={19} aria-hidden="true" />{a.title}</li>; })}</ul>{planBtn(id, 'line', true)}</Prep>); })}</First>
       </Section>
-      <Section>
-        <div className="sechead"><h2>How the forecast works</h2></div>
-        <Lead style={{ marginBottom: 14 }}>The forecast design combines four inputs. In this prototype the values are illustrative and no model is running.</Lead>
-        <ul style={{ paddingLeft: 20, display: 'grid', gap: 10, maxWidth: '68ch' }}><li><b>Satellite.</b> Surface temperature and vegetation show heat build-up and thin plant cover.</li><li><b>Environment.</b> Rainfall, drains and pooled water show where mosquitoes can breed.</li><li><b>Residents.</b> Located reports confirm what the satellite suggests.</li><li><b>Convergence.</b> When four or more signals rise together, the score crosses the alert line.</li></ul>
-      </Section>
+      <Section><h2>Effect of an early response</h2><Lead style={{ marginBottom: 14 }}>One illustrative dengue outbreak in Ward 12, with a response on day 7 and without one.</Lead><ScenarioComparison /></Section>
+      <Section><h2>Forecast method</h2><Lead>The proposed model would combine surface temperature, vegetation, water stagnation and located community reports. It needs past case records for each ward before it can be trained and tested.</Lead></Section>
       <PlannerPill />
     </>
   );

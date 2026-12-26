@@ -20,7 +20,7 @@ class GlobalErrorBoundary extends React.Component {
         if (this.state.hasError) {
             return (
                 <div role="alert" style={{ padding: '18vh 28px 28px', background: '#FCF8F3', color: '#14110F', fontFamily: "Inter, system-ui, sans-serif", height: '100vh', overflow: 'auto' }}>
-                    <h1 style={{ fontSize: 'clamp(36px, 6vw, 80px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.95, margin: 0 }}>This page stopped working</h1>
+                    <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.005em', lineHeight: 1.25, margin: 0 }}>This page stopped working</h1>
                     <p style={{ fontSize: 17, lineHeight: 1.5, margin: '18px 0 26px' }}>Reload to try again. Entries saved in this browser are kept.</p>
                     <button type="button" onClick={() => window.location.reload()} style={{ background: '#FE9106', color: '#14110F', border: 0, minHeight: 48, padding: '12px 22px', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>Reload the page</button>
                     <details style={{ whiteSpace: 'pre-wrap', marginTop: 32, fontSize: 14 }}>

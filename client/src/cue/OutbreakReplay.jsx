@@ -1,105 +1,46 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { FiPlay, FiPause, FiRotateCcw } from 'react-icons/fi';
-import { C, RISK, bandForScore } from './tokens';
-import { IconButton, IllustrativeTag, RiskBadge } from './ui';
-import { Tabs } from './Page';
-import StaticField from './map/StaticField';
-import { WARDS, wardNo } from './map/wardModel';
-import { REPLAY_WARD, REPLAY_DAYS, THRESHOLD, PATHS, CASES, EVENTS, at } from './replay';
-import { sound } from './sound';
+import { FiPause, FiPlay } from 'react-icons/fi';
+import { TbAlertTriangle, TbBuildingHospital, TbCircleCheck, TbSatellite, TbUsers, TbUsersGroup } from 'react-icons/tb';
+import { RISK, bandForScore } from './tokens';
+import { T } from './theme';
+import { Button, RiskBadge } from './ui';
+import { Panel } from './Page';
+import { useMedia } from './glass';
+import WardShape from './WardShape';
+import { REPLAY_DAYS, REPLAY_WARD, THRESHOLD, PATHS, CASES, EVENTS, at } from './replay';
 
-const Wrap = styled.section`background: ${C.ink}; color: ${C.cream};`;
-const Grid = styled.div`display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); @media (max-width: 1024px) { grid-template-columns: 1fr; }`;
-const MapBox = styled.div`height: 480px; position: relative; @media (max-width: 640px) { height: 340px; }`;
-const Read = styled.div`padding: 24px 28px 12px 8px; display: flex; flex-direction: column; @media (max-width: 1024px) { padding: 8px 28px 20px; } @media (max-width: 640px) { padding: 8px 16px 16px; }
-  .n { font-size: clamp(96px, 11vw, 160px); font-weight: 900; letter-spacing: -0.08em; line-height: .8; margin-left: -6px; font-variant-numeric: tabular-nums; } .d { font-size: 15px; font-weight: 700; } .ev { min-height: 104px; margin-top: 18px; } .ev h3 { font-size: 26px; font-weight: 900; letter-spacing: -0.04em; margin: 0 0 6px; } .ev p { font-size: 15px; line-height: 1.5; color: #DDD5CA; max-width: 44ch; }`;
-const Acts = styled.div`padding: 0 28px 30px; display: flex; flex-wrap: wrap; gap: 10px; @media (max-width: 640px) { padding: 0 16px 24px; }`;
-const Dock = styled.div`border-top: 1px solid ${C.inkLine}; padding: 18px 28px 26px; display: grid; grid-template-columns: auto 1fr; gap: 0 20px; align-items: center; @media (max-width: 640px) { padding: 14px 16px 22px; gap: 0 12px; }`;
-const Track = styled.div`position: relative; height: 64px;
-  input { -webkit-appearance: none; appearance: none; position: absolute; left: 0; right: 0; top: 6px; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; border: 0; cursor: grab; z-index: 2; } input:active { cursor: grabbing; }
-  input::-webkit-slider-runnable-track { height: 44px; } input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 44px; background: ${C.orange}; border: 3px solid ${C.ink}; box-shadow: 0 0 0 1px ${C.orange}; } input::-moz-range-thumb { width: 12px; height: 38px; background: ${C.orange}; border: 3px solid ${C.ink}; border-radius: 0; }
-  .rail { position: absolute; left: 8px; right: 8px; top: 24px; height: 8px; background: ${C.ink3}; } .fill { position: absolute; inset: 0; background: ${C.orange}; transform-origin: left; } .tick { position: absolute; top: -6px; width: 3px; height: 20px; margin-left: -1px; background: ${C.cream}; } .tick b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); font-size: 12px; font-weight: 700; white-space: nowrap; color: ${C.greyInk}; } .tick.last b { transform: translateX(-100%); } .tick.first b { transform: none; }`;
+const Two = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 12px; @media (max-width: 620px) { grid-template-columns: minmax(0, 1fr); }`;
+const Side = styled.div`display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 16px; background: ${T.fill}; min-width: 0; h3 { font-size: 14px; font-weight: 600; line-height: 1.35; display: flex; gap: 8px; align-items: center; } .v { display: flex; align-items: baseline; gap: 7px; margin: 4px 0 6px; font-size: 14px; color: ${T.grey}; } .v b { font-size: 40px; font-weight: 700; letter-spacing: -.04em; line-height: 1; color: ${T.ink}; font-variant-numeric: tabular-nums; } p { font-size: 13px; color: ${T.grey}; margin-top: 7px; }`;
+const Play = styled.div`display: grid; grid-template-columns: auto minmax(0, 1fr) 62px; gap: 14px; align-items: center; margin-top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; && input[type=range] { width: 100%; padding: 0; height: 34px; border: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; } input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, ${T.btn} var(--p), ${T.edge} var(--p)); } input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 2px 7px rgba(0,0,0,.3); } input::-moz-range-track { height: 6px; border-radius: 3px; background: ${T.edge}; } input::-moz-range-progress { height: 6px; border-radius: 3px; background: ${T.btn}; } input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 7px rgba(0,0,0,.3); }`;
+const Log = styled.ol`list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; margin-top: 18px; li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 13px; border-radius: 15px; border: 1px solid ${T.line}; font-size: 13px; line-height: 1.45; color: ${T.grey}; transition: background 260ms, border-color 260ms; } .i { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: ${T.fill}; color: ${T.grey}; transition: background 260ms, color 260ms; } b { display: block; font-size: 14px; font-weight: 600; } li.on { background: ${T.fill}; border-color: transparent; } li.on b { color: ${T.ink}; } li.on .i { background: ${T.btn}; color: #fff; }`;
+const ICON = { satellite: TbSatellite, field: TbUsers, alert: TbAlertTriangle, team: TbUsersGroup, hospital: TbBuildingHospital, end: TbCircleCheck };
+const PLANS = [['act', 'Response starts on day 7', T.action, ''], ['wait', 'No response until cases are confirmed', T.bad, '7 5']];
+const EVERY = [...EVENTS.common.map((e) => ({ ...e, who: 'Both' })), ...EVENTS.act.map((e) => ({ ...e, who: 'Early response' })), ...EVENTS.wait.map((e) => ({ ...e, who: 'No early response' }))].sort((a, b) => a.day - b.day);
 
-const W = 560; const H = 120; const X = (d) => (d / REPLAY_DAYS) * W; const Y = (v) => H - (v / 100) * H;
-const line = (keys) => keys.map(([d, v], i) => `${i ? 'L' : 'M'}${X(d)} ${Y(v)}`).join('');
-
-export default function OutbreakReplay({ geo, actions, reduced }) {
-  const [branch, setBranch] = useState('act');
-  const [day, setDay] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const field = useRef(null); const now = useRef(0); const fired = useRef(-1); const box = useRef(null); const started = useRef(false);
-  const events = useMemo(() => [...EVENTS.common, ...EVENTS[branch]], [branch]);
-  const score = Math.round(at(PATHS[branch], day)); const cases = Math.round(at(CASES[branch], day));
-  const acted = branch === 'act' && day >= 7.6; const level = bandForScore(score);
-  const current = [...events].reverse().find((e) => day >= e.day) || events[0];
-
-  const values = useMemo(() => Object.fromEntries(WARDS.map((w) => [w.id, w.id === REPLAY_WARD
-    ? { color: acted ? C.teal : RISK[level].color, level, label: score, word: acted ? 'Acted on' : RISK[level].word, acted }
-    : { color: '#352F29', level: 'LOW', label: '', word: '' }])), [score, level, acted]);
-
-  const fire = useCallback((e) => {
-    const f = field.current; if (!f || reduced) return;
-    const ids = ['Sector-11', 'Sector-13', 'Sector-10', 'Sector-03'];
-    if (e.kind === 'satellite') [0, 1, 2].forEach((i) => f.signal('satellite', 'sky', REPLAY_WARD, { delay: i * 140 }));
-    if (e.kind === 'field') ids.forEach((id, i) => f.signal('field', id, REPLAY_WARD, { delay: i * 120 }));
-    if (e.kind === 'hospital') ids.forEach((id, i) => f.signal('hospital', id, REPLAY_WARD, { delay: i * 100 }));
-    if (e.kind === 'alert') { f.land(REPLAY_WARD, 'CRITICAL'); sound.play('land'); } else sound.play('arrive');
-    if (e.kind === 'team') f.dispatch('Sector-07', REPLAY_WARD, { count: 22, onArrive: () => { sound.play('cool'); f.land(REPLAY_WARD, 'HIGH'); } });
-  }, [reduced]);
-
-  useEffect(() => {
-    if (!playing) return undefined;
-    let raf; let last;
-    const step = (t) => {
-      const dt = last ? Math.min(60, t - last) : 0; last = t;
-      now.current = Math.min(REPLAY_DAYS, now.current + dt / 1050);
-      events.forEach((e) => { if (now.current >= e.day && fired.current < e.day) { fired.current = e.day; fire(e); } });
-      setDay(now.current);
-      if (now.current >= REPLAY_DAYS) { setPlaying(false); return; }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
-  }, [playing, events, fire]);
-
-  // Starts once when it scrolls into view, unless motion is reduced.
-  useEffect(() => {
-    if (reduced || !geo) return undefined;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !started.current) { started.current = true; setPlaying(true); } }, { threshold: 0.5 });
-    io.observe(box.current); return () => io.disconnect();
-  }, [reduced, geo]);
-
-  const seek = (d) => { const v = Math.max(0, Math.min(REPLAY_DAYS, d)); setPlaying(false); started.current = true; now.current = v; fired.current = [...events].reverse().find((e) => v >= e.day)?.day ?? -1; setDay(v); };
-  const toggle = () => { if (day >= REPLAY_DAYS) { now.current = 0; fired.current = -1; setDay(0); } started.current = true; setPlaying((p) => !p); };
-  const onKey = (e) => { const m = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (m) { e.preventDefault(); seek(m > 0 ? Math.floor(day + 1.001) : Math.ceil(day - 1.001)); } };
-
+// The same outbreak with and without an early response. Playing or dragging the day moves the
+// chart, recolours both ward outlines and lights up the events reached so far.
+export default function ScenarioComparison() {
+  const [day, setDay] = useState(REPLAY_DAYS); const [on, setOn] = useState(false); const narrow = useMedia('(max-width: 640px)'); const svg = useRef(null);
+  useEffect(() => { if (!on) return undefined; if (day >= REPLAY_DAYS) { setOn(false); return undefined; } const id = setTimeout(() => setDay(day + 1), 620); return () => clearTimeout(id); }, [on, day]);
+  const W = narrow ? 330 : 900; const H = 230; const L = 34; const X = (d) => L + (d / REPLAY_DAYS) * (W - L - 12); const Y = (v) => 10 + (1 - v / 100) * (H - 34);
+  const line = (k) => k.map(([d, v], i) => `${i ? 'L' : 'M'}${X(d)} ${Y(v)}`).join('');
+  const drag = (e) => { if (e.type === 'pointermove' && !e.buttons) return; const r = svg.current.getBoundingClientRect(); const d = (((e.clientX - r.left) / r.width) * W - L) / (W - L - 12); setOn(false); setDay(Math.max(0, Math.min(REPLAY_DAYS, Math.round(d * REPLAY_DAYS)))); };
+  const glide = { transition: 'transform 600ms linear' };
   return (
-    <Wrap ref={box} aria-label="Outbreak replay">
-      <Grid>
-        <MapBox><StaticField geo={geo} values={values} selected={REPLAY_WARD} fieldRef={field} pad={24} label={`Ward map on day ${Math.floor(day)}. ${wardNo(REPLAY_WARD)} scores ${score}.`} /></MapBox>
-        <Read>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 22 }}><span className="d">{wardNo(REPLAY_WARD)}, day {Math.floor(day)}</span><IllustrativeTag ink>Illustrative scenario</IllustrativeTag></div>
-          <div className="n" style={{ color: acted ? C.teal : C.cream }}>{score}</div>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 18, fontWeight: 700, fontSize: 15 }}><RiskBadge level={level} /><span>{cases} confirmed cases</span></div>
-          <div className="ev" aria-live="polite"><h3 aria-level={2}>{current.title}</h3><p>{current.text}</p></div>
-          <svg viewBox={`0 -8 ${W} ${H + 14}`} role="img" aria-label="Score over 14 days, with and without action" style={{ width: '100%', margin: '8px 0 14px', overflow: 'visible' }}>
-            <defs><clipPath id="cue-rp"><rect x="0" y="-10" width={X(day)} height={H + 20} /></clipPath></defs>
-            <line x1="0" x2={W} y1={Y(THRESHOLD)} y2={Y(THRESHOLD)} stroke={C.greyInk} strokeDasharray="3 5" /><text x="0" y={Y(THRESHOLD) - 7} fill={C.greyInk} fontSize="13" fontWeight="600">Alert line, {THRESHOLD}</text>
-            <path d={line(PATHS[branch === 'act' ? 'wait' : 'act'])} fill="none" stroke={C.inkLine} strokeWidth="3" />
-            <path d={line(PATHS[branch])} fill="none" stroke={branch === 'act' ? C.teal : C.red} strokeWidth="5" clipPath="url(#cue-rp)" />
-            <rect x={X(day) - 5} y={Y(at(PATHS[branch], day)) - 5} width="10" height="10" fill={C.cream} />
-          </svg>
-          <Tabs $ink><button aria-pressed={branch === 'act'} onClick={() => setBranch('act')}>Act on day 7</button><button aria-pressed={branch === 'wait'} onClick={() => setBranch('wait')}>Wait for hospitals</button></Tabs>
-        </Read>
-      </Grid>
-      <Dock>
-        <IconButton $ink onClick={toggle} aria-label={playing ? 'Pause replay' : day >= REPLAY_DAYS ? 'Replay from the start' : 'Play replay'} style={{ background: C.orange, color: C.ink, width: 52, height: 52 }}>{playing ? <FiPause size={22} /> : day >= REPLAY_DAYS ? <FiRotateCcw size={21} /> : <FiPlay size={22} />}</IconButton>
-        <Track>
-          <div className="rail" aria-hidden="true"><div className="fill" style={{ transform: `scaleX(${day / REPLAY_DAYS})` }} />{events.map((e, i) => <span key={e.day} className={`tick ${i === 0 ? 'first' : ''} ${i === events.length - 1 ? 'last' : ''}`} style={{ left: `${(e.day / REPLAY_DAYS) * 100}%` }}><b>{i === 0 ? 'Day 0' : e.day}</b></span>)}</div>
-          <input type="range" min="0" max={REPLAY_DAYS} step="0.02" value={day} onChange={(e) => seek(+e.target.value)} onKeyDown={onKey} aria-label="Day" aria-valuetext={`Day ${Math.floor(day)}, score ${score}`} />
-        </Track>
-      </Dock>
-      {actions && <Acts>{actions}</Acts>}
-    </Wrap>
+    <Panel><div className="in" style={{ paddingTop: 20 }}>
+      <Two>{PLANS.map(([k, t, c, dash]) => { const v = Math.round(at(PATHS[k], day)); const b = bandForScore(v); const n = Math.round(at(CASES[k], day)); return (
+        <Side key={k}><WardShape id={REPLAY_WARD} color={RISK[b].color} size={narrow ? 92 : 124} /><div style={{ minWidth: 0 }}><h3><svg width="20" height="8" aria-hidden="true" style={{ flex: 'none' }}><line x1="0" x2="20" y1="4" y2="4" stroke={c} strokeWidth="3" strokeDasharray={dash && '5 3'} /></svg>{t}</h3><div className="v"><b>{v}</b>out of 100</div><RiskBadge level={b}>{RISK[b].word} risk</RiskBadge><p>{n} confirmed {n === 1 ? 'case' : 'cases'} by day {day}</p></div></Side>); })}</Two>
+      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Health Risk Index over 14 days. With a response on day 7 it peaks at 74 and falls to 43. Without one it reaches 90." style={{ width: '100%', display: 'block', marginTop: 20, cursor: 'ew-resize', touchAction: 'pan-y' }} onPointerDown={drag} onPointerMove={drag}>
+        {[0, 25, 50, 75, 100].map((v) => <g key={v}><line x1={L} x2={W - 12} y1={Y(v)} y2={Y(v)} stroke={T.line} /><text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="12" fill={T.grey}>{v}</text></g>)}
+        {(narrow ? [0, 7, 14] : [0, 2, 4, 6, 8, 10, 12, 14]).map((d) => <text key={d} x={X(d)} y={H - 4} textAnchor={d === REPLAY_DAYS ? 'end' : 'middle'} fontSize="12" fill={T.grey}>{d || 'Day 0'}</text>)}
+        <line x1={L} x2={W - 12} y1={Y(THRESHOLD)} y2={Y(THRESHOLD)} stroke={T.ink} strokeDasharray="2 4" /><text x={L + 6} y={Y(THRESHOLD) - 6} fontSize="12" fill={T.ink}>{narrow ? 'Threshold' : 'Response threshold'}, {THRESHOLD}</text>
+        <path d={`${line(PATHS.wait)}${line([...PATHS.act].reverse()).replace('M', 'L')}Z`} fill={T.action} opacity=".09" />
+        <line x1="0" x2="0" y1={Y(100)} y2={Y(0)} stroke={T.grey} style={{ transform: `translateX(${X(day)}px)`, ...glide }} />
+        {PLANS.map(([k, , c, dash]) => <g key={k}><path d={line(PATHS[k])} fill="none" stroke={c} strokeWidth="3" strokeLinejoin="round" strokeDasharray={dash} /><circle r="6" fill={c} stroke={T.surface} strokeWidth="2.5" style={{ transform: `translate(${X(day)}px, ${Y(at(PATHS[k], day))}px)`, ...glide }} /></g>)}
+      </svg>
+      <Play><Button type="button" $v="line" style={{ minWidth: 146 }} onClick={() => { if (on) { setOn(false); return; } if (day >= REPLAY_DAYS) setDay(0); setOn(true); }}>{on ? <FiPause size={15} aria-hidden="true" /> : <FiPlay size={15} aria-hidden="true" />}{on ? 'Pause' : 'Play 14 days'}</Button><input type="range" style={{ "--p": `${(day / REPLAY_DAYS) * 100}%` }} min="0" max={REPLAY_DAYS} step="1" value={day} onChange={(e) => { setOn(false); setDay(+e.target.value); }} aria-label="Day of the scenario" aria-valuetext={`Day ${day}`} /><span style={{ textAlign: 'right' }}>Day {day}</span></Play>
+      <Log aria-label="Events in the scenario">{EVERY.map((e) => { const I = ICON[e.kind] || TbCircleCheck; const End = e.kind === 'end' && e.who !== 'Early response' ? TbAlertTriangle : I; return <li key={`${e.day}${e.who}`} className={e.day <= day ? 'on' : ''}><span className="i"><End size={20} aria-hidden="true" /></span><div><b>{e.title}</b>Day {e.day}. {e.who === 'Both' ? 'Both scenarios' : e.who}. {e.text}</div></li>; })}</Log>
+    </div></Panel>
   );
 }

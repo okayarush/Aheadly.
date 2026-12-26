@@ -3,7 +3,9 @@ import styled from 'styled-components';
 import { FiPhone } from 'react-icons/fi';
 import { hospitalData } from '../data/unifiedHealthData';
 import CommunityLayout from '../components/layout/CommunityLayout';
-import { C } from '../cue/tokens';
+import { TbAmbulance, TbBed, TbBuildingHospital, TbMapPin } from 'react-icons/tb';
+import { T } from '../cue/theme';
+import { PageHead, Panel, Section } from '../cue/Page';
 import { savedWard } from '../cue/Form';
 import { Button, Dialog, IllustrativeTag } from '../cue/ui';
 import { wardNo } from '../cue/map/wardModel';
@@ -12,29 +14,29 @@ const nearestHospital = hospitalData.yashwant || { name: 'Yashwantrao Chavan Hos
 const availableBeds = nearestHospital.general.available + nearestHospital.pediatric.available;
 const icuAvailable = nearestHospital.icu.available;
 
-const Call = styled.a`display: flex; align-items: center; justify-content: space-between; gap: 24px; background: ${C.redDeep}; color: #fff; text-decoration: none; padding: clamp(36px, 9vh, 96px) 28px; transition: background 160ms; &:hover { background: #a01b15; } &:active span { transform: translateY(3px); } span { display: block; font-size: clamp(76px, 19vw, 300px); font-weight: 900; letter-spacing: -0.075em; line-height: .78; transition: transform 90ms; } p { font-size: clamp(18px, 2vw, 26px); font-weight: 700; margin-top: 28px; line-height: 1.3; } svg { width: clamp(48px, 10vw, 150px); height: auto; flex: none; } @media (max-width: 640px) { padding: 36px 16px; }`;
-const Demo = styled.section`padding: 36px 28px 44px; max-width: 900px; h2 { font-size: clamp(28px, 4vw, 52px); font-weight: 900; letter-spacing: -0.055em; line-height: .98; margin: 14px 0 12px; } p { font-size: 17px; line-height: 1.5; max-width: 54ch; margin-bottom: 22px; } dl { margin: 24px 0; } dl div { border-top: 1px solid ${C.line}; padding: 14px 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 20px; } dt { font-size: 15px; font-weight: 600; color: ${C.grey}; } dd { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; } @media (max-width: 640px) { padding: 28px 16px 36px; dl div { grid-template-columns: minmax(0, 1fr); } }`;
+const Call = styled.a`display: flex; align-items: center; gap: 24px; background: #A3271D; color: #fff; text-decoration: none; padding: clamp(24px, 4vw, 38px); border-radius: 30px; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--t-lift-up); transition: transform 260ms cubic-bezier(.2,.8,.2,1), background 160ms; &:hover { background: #8E2018; transform: translateY(-2px); } &:active { transform: scale(.985); } .i { width: 84px; height: 84px; flex: none; border-radius: 50%; background: #fff; color: #A3271D; display: grid; place-items: center; } b { display: block; font-size: clamp(30px, 5vw, 46px); font-weight: 700; letter-spacing: -.035em; line-height: 1.05; } span { font-size: 17px; } @media (max-width: 640px) { gap: 18px; .i { width: 64px; height: 64px; } }`;
+const Demo = styled(Panel)`padding: 24px; h2 { font-size: 21px; font-weight: 650; letter-spacing: -.018em; margin: 14px 0 4px; } p { font-size: 15px; line-height: 1.5; max-width: 68ch; margin-bottom: 18px; color: ${T.grey}; } dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 9px; margin: 16px 0 20px; } dl div { background: ${T.fill}; border-radius: 15px; padding: 14px; } dt { font-size: 13px; color: ${T.grey}; display: flex; gap: 7px; align-items: center; svg { color: ${T.action}; } } dd { margin-top: 4px; font-size: 15px; font-weight: 600; line-height: 1.35; }`;
 
 export default function EmergencySOS() {
   const [step, setStep] = useState('idle'); const ward = wardNo(savedWard());
   return (
     <CommunityLayout>
-      <h1 className="sr-only">Emergency</h1>
-      <Call href="tel:108" aria-label="Call 108, the national ambulance service"><div><span>108</span><p>Tap to call an ambulance. Free, day and night.</p></div><FiPhone aria-hidden="true" /></Call>
-      <Demo aria-live="polite">
+      <PageHead><h1>Emergency contacts</h1><p>In a medical emergency, call 108. The national ambulance service is free at all hours.</p></PageHead>
+      <Section><Call href="tel:108"><div className="i"><FiPhone size={36} aria-hidden="true" /></div><div><b>Call 108</b><span>for an ambulance</span></div></Call></Section>
+      <Section><Demo aria-live="polite">
         <IllustrativeTag>Demo only, nothing is sent</IllustrativeTag>
         {step !== 'sent' ? (
-          <><h2>One tap to alert a hospital</h2><p>A finished version would share your location and health profile with the nearest hospital. This one shows how it would look.</p><Button $v="line" onClick={() => setStep('confirm')}>Try the demo alert</Button></>
+          <><h2>Hospital alert (planned)</h2><p>A completed system would share your location and health record with the nearest hospital. This is a preview.</p><Button $v="line" onClick={() => setStep('confirm')}>Preview hospital alert</Button></>
         ) : (
           <>
-            <h2>No alert was sent</h2><p>In a finished version, you would see this. In a real emergency, call 108.</p>
-            <dl><div><dt>Your location</dt><dd>{ward}, Solapur</dd></div><div><dt>Nearest hospital</dt><dd>{nearestHospital.name}, 1.2 km</dd></div><div><dt>Free beds</dt><dd>{availableBeds} general, {icuAvailable} ICU</dd></div><div><dt>Ambulance</dt><dd>Unit 07, 8 minutes away</dd></div></dl>
-            <Button $v="line" onClick={() => setStep('idle')}>Start again</Button>
+            <h2>No alert was sent</h2><p>A completed system would show these details. In a real emergency, call 108.</p>
+            <dl><div><dt><TbMapPin size={17} aria-hidden="true" />Your location</dt><dd>{ward}, Solapur</dd></div><div><dt><TbBuildingHospital size={17} aria-hidden="true" />Nearest hospital</dt><dd>{nearestHospital.name}, 1.2 km</dd></div><div><dt><TbBed size={17} aria-hidden="true" />Free beds</dt><dd>{availableBeds} general, {icuAvailable} ICU</dd></div><div><dt><TbAmbulance size={17} aria-hidden="true" />Ambulance</dt><dd>Unit 07, 8 minutes away</dd></div></dl>
+            <Button $v="line" onClick={() => setStep('idle')}>Close preview</Button>
           </>
         )}
-      </Demo>
-      <Dialog open={step === 'confirm'} onClose={() => setStep('idle')} title="Send a demo alert?" width={480}>
-        <div style={{ padding: '20px 24px 26px' }}><p style={{ fontSize: 17, lineHeight: 1.5, marginBottom: 22 }}>This is practice. It does not contact {nearestHospital.name} or call an ambulance.</p><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><Button data-autofocus onClick={() => setStep('sent')}>Send demo alert</Button><Button $v="line" onClick={() => setStep('idle')}>Cancel</Button></div></div>
+      </Demo></Section>
+      <Dialog open={step === 'confirm'} onClose={() => setStep('idle')} title="Preview a hospital alert" width={480}>
+        <div style={{ padding: '20px 24px 26px' }}><p style={{ fontSize: 15, lineHeight: 1.5, marginBottom: 22 }}>This preview does not contact {nearestHospital.name} or call an ambulance.</p><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><Button data-autofocus onClick={() => setStep('sent')}>Show preview</Button><Button $v="line" onClick={() => setStep('idle')}>Cancel</Button></div></div>
       </Dialog>
     </CommunityLayout>
   );

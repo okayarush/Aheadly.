@@ -11,28 +11,11 @@ export const wardById = Object.fromEntries(WARDS.map((w) => [w.id, w]));
 export const profileOf = (id) => SECTOR_HEALTH_PROFILES[id];
 export const actionsFor = (id) => mapSectorInterventions(id);
 
-export const hriValues = (overrides = {}) => Object.fromEntries(WARDS.map((w) => {
-  const o = overrides[w.id];
-  const level = o ? o.level : w.level;
-  return [w.id, { color: RISK[level].color, label: o ? o.score : w.hri, word: RISK[level].word, level, acted: !!(o && o.level === 'ACTED') }];
-}));
+export const hriValues = () => Object.fromEntries(WARDS.map((w) => [w.id, { color: RISK[w.level].color, label: w.hri, word: RISK[w.level].word, level: w.level }]));
+export const wardName = (id) => { const w = wardById[id]; return w ? `${w.no}${w.label ? `, ${w.label}` : ''}` : wardNo(id); };
 
 export const HOSPITALS = Object.values(hospitalData).filter((h) => h.coordinates)
-  .map((h) => ({ kind: 'hospital', name: h.name, ward: h.ward, lat: h.coordinates.lat, lng: h.coordinates.lng, ping: 0 }));
-
-// Schematic position beside the city, not a real address.
-export const CONTROL_ROOM = { kind: 'control', name: 'Control room', lat: 17.6, lng: 75.832 };
-
-export const signalSources = (id, field) => {
-  const near = field.wards.filter((w) => w.id !== id).slice(0, 16);
-  const pick = (n) => near[(parseInt(id.slice(-2), 10) * n) % near.length];
-  return [
-    { type: 'satellite', from: 'sky' },
-    ...HOSPITALS.slice(0, 2).map((h) => ({ type: 'hospital', from: [h.lng, h.lat] })),
-    { type: 'field', from: pick(3).id },
-    { type: 'field', from: pick(7).id },
-  ];
-};
+  .map((h) => ({ kind: 'hospital', name: h.name, ward: h.ward, lat: h.coordinates.lat, lng: h.coordinates.lng }));
 
 let geoPromise;
 export const loadGeo = () => {

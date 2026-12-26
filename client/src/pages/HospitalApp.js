@@ -1,28 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import toast from 'react-hot-toast';
-import { FiArrowRight, FiCheck, FiFlag, FiPlus } from 'react-icons/fi';
-import { C } from '../cue/tokens';
-import Logo from '../cue/Logo';
-import { Choice, Choices, Field, Input, Select } from '../cue/Form';
-import { Lead, Rows, Section, Split, TableWrap } from '../cue/Page';
-import { Button, Dialog, IconButton, IllustrativeTag, NumberTicker, RiskBadge, Skeleton } from '../cue/ui';
+import { FiCheck, FiFlag, FiPlus } from 'react-icons/fi';
+import { TbAlertTriangle, TbAmbulance, TbBabyCarriage, TbBed, TbBell, TbClipboardList, TbDroplet, TbFlask, TbHeartbeat, TbLayoutDashboard, TbPill, TbReportMedical, TbShieldHalf } from 'react-icons/tb';
+import { RISK } from '../cue/tokens';
+import { T } from '../cue/theme';
+import PortalBar, { Pill, PillNav } from '../cue/PortalBar';
+import { diseaseIcon } from '../cue/glass/icons';
+import { Ring, StockBar } from '../cue/glass/gauges';
+import { Choice, Choices, Field, Input, Select, TextArea } from '../cue/Form';
+import { Lead, PageHead, Panel, Rows, Section, TableWrap } from '../cue/Page';
+import { Button, Dialog, IconButton, IllustrativeTag, RiskBadge, Skeleton } from '../cue/ui';
 import { wardNo } from '../cue/map/wardModel';
 
-const Top = styled.header`position: sticky; top: 0; z-index: 50; background: ${C.cream}; border-bottom: 1px solid ${C.line}; .a { height: 68px; padding: 0 28px; display: flex; align-items: center; gap: 24px; } .a b { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; } .a .r { margin-left: auto; font-size: 14px; font-weight: 700; color: ${C.ink}; padding: 12px 0; text-underline-offset: 4px; white-space: nowrap; }
-  nav { display: flex; overflow-x: auto; padding: 0 16px; scrollbar-width: none; } nav::-webkit-scrollbar { display: none; } nav button { flex: none; min-height: 48px; padding: 0 14px; background: none; border: 0; cursor: pointer; font-size: 15px; font-weight: 700; color: ${C.ink}; display: flex; align-items: center; gap: 8px; transition: background 140ms; } nav button:hover { background: ${C.cream2}; } nav button[aria-pressed="true"] { background: ${C.ink}; color: ${C.cream}; } nav i { font-style: normal; background: ${C.orange}; color: ${C.ink}; min-width: 22px; height: 22px; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
-  @media (max-width: 640px) { .a { padding: 0 16px; gap: 14px; height: 62px; } nav { padding: 0 4px; } .a b { font-size: 14px; } }`;
-const Banner = styled.div`background: ${C.orange}; color: ${C.ink}; padding: 20px 28px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; p { font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; max-width: 52ch; } div { display: flex; gap: 10px; flex-wrap: wrap; } @media (max-width: 640px) { padding: 18px 16px; }`;
-const Hero = styled.section`background: ${C.ink}; color: ${C.cream}; padding: 40px 28px 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px 64px; align-items: end; .n { font-size: clamp(130px, 21vw, 320px); font-weight: 900; letter-spacing: -0.08em; line-height: .76; margin-left: -.04em; white-space: nowrap; } .n small { font-size: .42em; letter-spacing: -.04em; } h1 { font-size: clamp(24px, 3vw, 40px); font-weight: 900; letter-spacing: -0.045em; margin: 0 0 30px; line-height: 1; } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); padding: 28px 16px 34px; }`;
-const Bars = styled.div`display: grid; gap: 20px; > div > span { display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; margin-bottom: 8px; font-variant-numeric: tabular-nums; } .t { height: 18px; background: ${(p) => (p.$ink ? C.ink3 : C.line)}; } .t i { display: block; height: 100%; background: ${(p) => (p.$ink ? C.cream : C.ink)}; transform-origin: left; transition: transform 800ms cubic-bezier(.16,1,.3,1); } .t i.hot { background: ${C.orange}; }`;
-const Columns = styled.div`display: flex; align-items: flex-end; gap: 4px; height: 180px; border-bottom: 2px solid ${C.ink}; margin-top: 28px; > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; font-size: 15px; font-weight: 800; } i { display: block; background: ${C.ink}; transform-origin: bottom; animation: gr 620ms cubic-bezier(.16,1,.3,1) both; } i.now { background: ${C.orange}; } @keyframes gr { from { transform: scaleY(0); } }`;
-const Panel = styled.form`background: ${C.cream2}; padding: 26px 24px 28px; margin: 20px 0 32px; .g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } .g > div { margin-top: 0; } @media (max-width: 800px) { padding: 20px 16px; .g { grid-template-columns: minmax(0, 1fr); gap: 16px; } }`;
-const Area = styled.textarea`width: 100%; min-height: 110px; padding: 14px; font: 500 17px/1.5 inherit; background: #fff; color: ${C.ink}; border: 1.5px solid ${C.grey}; border-radius: 0; resize: vertical; font-family: inherit;`;
+const Shell = styled.div`max-width: 1176px; margin: 0 auto; @media (max-width: 940px) { padding-bottom: 96px; }`;
+const Row = styled.li`display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; > .i { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; background: ${T.actionSoft}; color: ${T.action}; } > .i.hot { background: ${T.warn}; color: ${T.ink}; } > .m { flex: 1 1 240px; min-width: 0; } .t { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }`;
+const Banner = styled.div`margin: 16px 28px 0; background: ${T.warn}; box-shadow: inset 0 0 0 1px ${T.warnLine}, var(--t-lift); border-radius: 20px; padding: 15px 18px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; animation: cueRise 460ms cubic-bezier(.2,.8,.2,1) backwards; > svg { flex: none; } p { flex: 1 1 300px; font-size: 15px; font-weight: 500; line-height: 1.45; } > div { display: flex; flex-wrap: wrap; gap: 9px; } @media (max-width: 640px) { margin: 14px 16px 0; }`;
+const Rings = styled.div`display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; > div { background: ${T.surface}; border-radius: 24px; box-shadow: var(--t-lift); padding: 20px 12px 18px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-width: 0; } h3 { font-size: 15px; font-weight: 600; line-height: 1.3; margin: 12px 0 0; } .u { font-size: 14px; color: ${T.grey}; margin-bottom: 7px; } b { font-size: 27px; font-weight: 700; letter-spacing: -.035em; } @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }`;
+const Columns = styled.div`display: flex; align-items: flex-end; gap: ${(p) => p.$gap || 5}px; height: ${(p) => p.$h || 170}px; > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; font-size: 14px; text-align: center; } b { font-size: 17px; font-weight: 650; } i { display: block; border-radius: 7px 7px 3px 3px; background: ${T.action}; opacity: .42; transform-origin: bottom; } i.now { opacity: 1; } i { animation: cueGrow 620ms cubic-bezier(.2,1.15,.3,1) backwards; } @media (prefers-reduced-motion: reduce) { i { animation: none; } }`;
+const CaseForm = styled.form`background: ${T.surface}; border-radius: 24px; box-shadow: var(--t-lift-up); padding: 22px; margin: 18px 0 22px; animation: cueSheetIn 380ms cubic-bezier(.2,.9,.25,1) both; .g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .g > div { margin-top: 0; } @media (max-width: 800px) { .g { grid-template-columns: minmax(0, 1fr); } }`;
+const Tri = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; > div { background: ${T.surface}; border-radius: 22px; box-shadow: var(--t-lift); padding: 20px; animation: cueRise 420ms cubic-bezier(.2,.8,.2,1) backwards; } > div:nth-child(2) { animation-delay: 60ms; } > div:nth-child(3) { animation-delay: 120ms; } svg { color: ${T.action}; } b { display: block; font-size: 34px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; margin: 10px 0 3px; } h3 { font-size: 15px; font-weight: 600; margin: 0; } p { font-size: 14px; color: ${T.grey}; margin-top: 3px; }`;
 
 // Load bands: over 85% is severe, over 70% is high.
-const load = (p) => (p > 0.85 ? ['CRITICAL', 'Nearly full'] : p > 0.7 ? ['HIGH', 'Busy'] : ['LOW', 'Has room']);
-const STOCK = { OK: ['LOW', 'Enough'], LOW: ['HIGH', 'Low'], CRITICAL: ['CRITICAL', 'Very low'] };
+const load = (p) => (p > 0.85 ? ['CRITICAL', 'Nearly full'] : p > 0.7 ? ['HIGH', 'Busy'] : ['LOW', 'Available']);
+const STOCK = { OK: ['LOW', 'Sufficient'], LOW: ['HIGH', 'Low'], CRITICAL: ['CRITICAL', 'Very low'] };
 const SEV = { Mild: 'LOW', Moderate: 'MODERATE', Severe: 'CRITICAL' };
 const INC_SURGE = [
   { disease: 'Dengue', code: 'A90', level: 'CRITICAL', strength: 'Strong signal', source: '4 hospital cases, 9 symptom reports and high surface heat', trend: 'Rising' },
@@ -31,7 +33,7 @@ const INC_SURGE = [
 ];
 const HOURS = [2, 4, 3, 6, 8, 12, 15, 10, 8, 14, 18, 22, 25, 20, 15, 10, 12];
 const WEEK = [['Dengue', 45], ['Typhoid', 20], ['Respiratory', 65], ['Other', 30]];
-const TABS = [['Overview', 'Today'], ['Beds', 'Beds'], ['Disease', 'Cases'], ['Stock', 'Medicine'], ['Handover', 'Handover'], ['Alerts', 'City alerts']];
+const TABS = [['Overview', 'Overview', TbLayoutDashboard], ['Beds', 'Beds', TbBed], ['Disease', 'Cases', TbReportMedical], ['Stock', 'Medicine stock', TbPill], ['Handover', 'Handover', TbClipboardList], ['Alerts', 'City alerts', TbBell]];
 
 const INITIAL_DEPARTMENTS = [
   { id: 'd1', name: 'General Medicine Wing', general: [45, 60], icu: [0, 0], iso: [0,0], ped: [0,0], mat: [0,0] },
@@ -60,7 +62,6 @@ const MEDICINES = [
 ];
 
 export default function HospitalApp() {
-  const navigate = useNavigate();
   const [done, setDone] = useState({}); // demo-only button feedback
   const act = (key, text) => { setDone((p) => ({ ...p, [key]: true })); toast(text); };
   const [activeTab, setActiveTab] = useState('Overview');
@@ -122,7 +123,7 @@ export default function HospitalApp() {
     if (!manualForm.code || !manualForm.dept) return;
     setCases([{ id: Date.now(), time: 'Just now', code: manualForm.code, dept: manualForm.dept, type: manualForm.ptype, visit: manualForm.visit, severity: manualForm.severity, source: 'manual' }, ...cases]);
     setShowManualForm(false);
-    toast.success('Case added to this list');
+    toast.success('Case added to this register');
   };
 
   const generateHandover = () => {
@@ -141,45 +142,46 @@ export default function HospitalApp() {
 
   const pending = alerts.filter((a) => a.status === 'pending').length;
   const icuPct = Math.round((totals.icu[0] / totals.icu[1]) * 100);
-  const kinds = [['General', totals.gen], ['ICU', totals.icu], ['Isolation', totals.iso], ['Children and maternity', totals.ped]];
+  const kinds = [['General', totals.gen, TbBed], ['ICU', totals.icu, TbHeartbeat], ['Isolation', totals.iso, TbShieldHalf], ['Children and maternity', totals.ped, TbBabyCarriage]];
   const F = (k) => ({ id: `hf-${k}`, value: manualForm[k], onChange: (e) => setManualForm({ ...manualForm, [k]: e.target.value }) });
-  const bedBars = (ink) => <Bars $ink={ink}>{kinds.map(([t, [o, n]]) => <div key={t}><span>{t}<span>{o} of {n} in use</span></span><div className="t"><i className={o / n > 0.7 ? 'hot' : ''} style={{ transform: `scaleX(${o / n})` }} /></div></div>)}</Bars>;
+  const rings = <Rings>{kinds.map(([t, [o, n], I]) => { const [lv, w] = load(o / n); return <div key={t}><Ring value={o / n} color={RISK[lv].color}><div><I size={20} aria-hidden="true" /><br /><b>{Math.round((o / n) * 100)}%</b></div></Ring><h3>{t}</h3><span className="u">{o} of {n} in use</span><RiskBadge level={lv}>{w}</RiskBadge></div>; })}</Rings>;
   const cell = ([o, n]) => (n > 0 ? `${o} / ${n}` : <span aria-label="None">-</span>);
 
   return (
-    <div>
-      <Top>
-        <div className="a"><Link to="/" aria-label="CUE home"><Logo height={24} /></Link><b>Solapur Civil Hospital</b><Link className="r" to="/dashboard" onClick={(e) => { e.preventDefault(); navigate('/dashboard'); }}>City portal</Link></div>
-        <nav aria-label="Hospital">{TABS.map(([k, t]) => <button key={k} type="button" aria-pressed={activeTab === k} onClick={() => setActiveTab(k)}>{t}{k === 'Alerts' && pending > 0 && <i aria-label={`${pending} new`}>{pending}</i>}</button>)}</nav>
-      </Top>
+    <Shell>
+      <PortalBar title="Solapur Civil Hospital" right={<Link to="/overview">City overview</Link>}>
+        <PillNav className="tabs" aria-label="Hospital">{TABS.map(([k, t, I]) => <button key={k} type="button" className={activeTab === k ? 'on' : ''} aria-pressed={activeTab === k} onClick={() => { setActiveTab(k); window.scrollTo(0, 0); }}>{activeTab === k && <Pill id="hospital-tab" />}<I size={21} aria-hidden="true" /><span>{t}{k === 'Alerts' && pending > 0 && <span aria-label={`${pending} new`}> ({pending})</span>}</span></button>)}</PillNav>
+      </PortalBar>
 
       {activeTab === 'Overview' && (
         <>
-          {showBanner && <Banner role="status"><p>{hasOutbreak ? 'Dengue is rising in Ward 12.' : ''} ICU is {icuPct}% full. Get the surge plan ready.</p><div><Button $v="ink" onClick={() => setShowSurgePlan(true)}>Open the plan</Button><Button $v="line" onClick={() => setDismissSurgeBanner(true)}>Dismiss</Button></div></Banner>}
-          <Hero><div><h1>ICU beds in use</h1><div className="n"><NumberTicker value={icuPct} duration={900} /><small>%</small></div><div style={{ marginTop: 28 }}><IllustrativeTag ink>Illustrative hospital data</IllustrativeTag></div></div>{bedBars(true)}</Hero>
-          <Section><Split><div><h2>What may come next</h2><p style={{ color: C.grey }}>Signals from nearby wards that could bring patients here.</p></div>
-            <Rows>{INC_SURGE.map((s) => <li key={s.disease} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', justifyContent: 'space-between', alignItems: 'center' }}><div><h3>{s.disease}, {s.trend.toLowerCase()}</h3><p>{s.source}</p><div style={{ marginTop: 10 }}><RiskBadge level={s.level}>{s.strength}</RiskBadge></div></div><Button $v="line" disabled={done[s.disease]} onClick={() => act(s.disease, `Demo only. No order was placed for ${s.disease.toLowerCase()} stock.`)}>{done[s.disease] ? 'Marked' : 'Stock up'}</Button></li>)}</Rows></Split></Section>
-          <Section><h2>Admissions today</h2><Lead>Each bar is one hour. The peak hour is orange.</Lead><Columns role="img" aria-label="Admissions by hour, peaking at 25">{HOURS.map((v, i) => <div key={i}><i className={v === 25 ? 'now' : ''} style={{ height: `${(v / 25) * 100}%`, animationDelay: `${i * 22}ms` }} /></div>)}</Columns></Section>
+          {showBanner && <Banner role="status"><TbAlertTriangle size={26} aria-hidden="true" /><p>{hasOutbreak ? 'Dengue is rising in Ward 12.' : ''} ICU is {icuPct}% full. Review the surge checklist.</p><div><Button $v="ink" onClick={() => setShowSurgePlan(true)}>Open surge checklist</Button><Button $v="line" onClick={() => setDismissSurgeBanner(true)}>Dismiss</Button></div></Banner>}
+          <PageHead><h1>Hospital overview</h1><p>Bed occupancy, likely demand and admissions for Solapur Civil Hospital.</p><div className="tags"><IllustrativeTag>Illustrative hospital data</IllustrativeTag></div></PageHead>
+          <Section><h2 style={{ marginBottom: 14 }}>Bed occupancy</h2>{rings}</Section>
+          <Section><h2>Expected demand</h2><Lead style={{ marginBottom: 14 }}>Diseases that may increase admissions from nearby wards.</Lead>
+            <Rows>{INC_SURGE.map((s) => <Row key={s.disease}><span className="i">{React.createElement(diseaseIcon(s.disease), { size: 25, 'aria-hidden': true })}</span><div className="m"><div className="t"><h3>{s.disease}, {s.trend.toLowerCase()}</h3><RiskBadge level={s.level}>{s.strength}</RiskBadge></div><p>{s.source}</p></div><Button $v="line" disabled={done[s.disease]} onClick={() => act(s.disease, `Demo only. No order was placed for ${s.disease.toLowerCase()} stock.`)}>{done[s.disease] ? 'Request noted' : 'Request stock'}</Button></Row>)}</Rows></Section>
+          <Section><Panel><header><h2>Admissions today</h2></header><div className="in"><Lead style={{ margin: '0 0 18px' }}>Admissions per hour. The peak hour, 25 admissions, is darker.</Lead><Columns role="img" aria-label="Admissions by hour, peaking at 25">{HOURS.map((v, i) => <div key={i}><i className={v === 25 ? 'now' : ''} style={{ height: `${(v / 25) * 100}%`, animationDelay: `${i * 22}ms` }} /></div>)}</Columns></div></Panel></Section>
         </>
       )}
 
       {activeTab === 'Beds' && (
         <>
-          <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: '0 0 36px' }}>Beds</h1>{bedBars(false)}<div style={{ marginTop: 24 }}><IllustrativeTag>Illustrative, changes every 30 seconds</IllustrativeTag></div></Section>
-          <Section><h2 style={{ marginBottom: 20 }}>By department</h2>
+          <PageHead><h1>Bed occupancy</h1><div className="tags"><IllustrativeTag>Illustrative, changes every 30 seconds</IllustrativeTag></div></PageHead>
+          <Section>{rings}</Section>
+          <Section><h2 style={{ marginBottom: 14 }}>By department</h2>
             <TableWrap tabIndex={0} role="region" aria-label="Beds by department"><table><thead><tr>{['Department', 'General', 'ICU', 'Isolation', 'Children, maternity', 'In use', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
               {depts.map((d) => { const all = [d.general, d.icu, d.iso, d.ped, d.mat]; const o = all.reduce((n, x) => n + x[0], 0); const t = all.reduce((n, x) => n + x[1], 0); const p = t ? o / t : 0; const [lv, w] = load(p); return <tr key={d.id}><td><b>{d.name}</b></td><td>{cell(d.general)}</td><td>{cell(d.icu)}</td><td>{cell(d.iso)}</td><td>{cell([d.ped[0] + d.mat[0], d.ped[1] + d.mat[1]])}</td><td><b>{Math.round(p * 100)}%</b></td><td><RiskBadge level={lv}>{w}</RiskBadge></td></tr>; })}
             </tbody></table></TableWrap></Section>
-          <Section><Split><h2>Waiting for a transfer</h2><Rows><li style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', justifyContent: 'space-between', alignItems: 'center' }}><div><h3>Patient aged 60 to 70, needs ICU</h3><p>Coming from the District Hospital.</p></div>{done.transfer ? <b>{done.transfer === true ? 'Answered' : ''}</b> : <div style={{ display: 'flex', gap: 10 }}><Button onClick={() => act('transfer', 'Accepted in this demo. No hospital was told.')}>Accept</Button><Button $v="line" onClick={() => act('transfer', 'Declined in this demo. No hospital was told.')}>Decline</Button></div>}</li></Rows></Split></Section>
+          <Section><h2 style={{ marginBottom: 14 }}>Transfer requests</h2><Rows><Row><span className="i"><TbAmbulance size={25} aria-hidden="true" /></span><div className="m"><h3>Patient aged 60 to 70, needs ICU</h3><p>Coming from the District Hospital.</p></div>{done.transfer ? <b>{done.transfer === true ? 'Answered' : ''}</b> : <div style={{ display: 'flex', gap: 10 }}><Button onClick={() => act('transfer', 'Accepted in this demo. No hospital was told.')}>Accept transfer</Button><Button $v="line" onClick={() => act('transfer', 'Declined in this demo. No hospital was told.')}>Decline transfer</Button></div>}</Row></Rows></Section>
         </>
       )}
 
       {activeTab === 'Disease' && (
         <>
+          <PageHead className="row"><div><h1>Case register</h1><p>Cases you add stay in this list until you leave the page.</p></div><div className="act"><Button onClick={() => setShowManualForm(!showManualForm)} aria-expanded={showManualForm}><FiPlus aria-hidden="true" /> Record a case</Button></div></PageHead>
           <Section>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'space-between', alignItems: 'end' }}><div><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>Cases</h1><Lead>Cases you add stay in this list until you leave the page.</Lead></div><Button onClick={() => setShowManualForm(!showManualForm)} aria-expanded={showManualForm}><FiPlus aria-hidden="true" /> Add a case</Button></div>
             {showManualForm && (
-              <Panel onSubmit={handleManualSubmit}>
+              <CaseForm onSubmit={handleManualSubmit}>
                 <div className="g">
                   <Field><label htmlFor="hf-code">Diagnosis (required)</label><Select required {...F('code')}><option value="">Choose</option>{ICD10_LIST.map((c) => <option key={c}>{c}</option>)}</Select></Field>
                   <Field><label htmlFor="hf-dept">Department (required)</label><Select required {...F('dept')}><option value="">Choose</option>{INITIAL_DEPARTMENTS.map((d) => <option key={d.id}>{d.name}</option>)}</Select></Field>
@@ -188,47 +190,47 @@ export default function HospitalApp() {
                   <Field><label htmlFor="hf-visit">Visit</label><Select {...F('visit')}>{['Admission', 'OPD', 'Emergency'].map((o) => <option key={o}>{o}</option>)}</Select></Field>
                   <Field><label htmlFor="hf-severity">Severity</label><Select {...F('severity')}>{['Mild', 'Moderate', 'Severe'].map((o) => <option key={o}>{o}</option>)}</Select></Field>
                 </div>
-                <Button type="submit" style={{ marginTop: 22, minHeight: 52 }}>Save the case</Button>
-              </Panel>
+                <Button type="submit" style={{ marginTop: 22, minHeight: 44 }}>Add case to register</Button>
+              </CaseForm>
             )}
-            <TableWrap style={{ marginTop: 28 }} tabIndex={0} role="region" aria-label="Cases"><table><thead><tr>{['Time', 'Diagnosis', 'Department', 'Patient', 'Visit', 'Severity', 'Source', 'Tell the city'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
-              {cases.map((c) => <tr key={c.id}><td>{c.time}</td><td><b>{c.code}</b></td><td>{c.dept}</td><td>{c.type}</td><td>{c.visit}</td><td><RiskBadge level={SEV[c.severity]}>{c.severity}</RiskBadge></td><td>{c.source === 'manual' ? 'You' : 'Sample'}</td><td><IconButton aria-label={`Flag ${c.code} for the city`} aria-pressed={!!done[c.id]} onClick={() => act(c.id, 'Flagged in this demo. The city was not told.')} style={done[c.id] ? { background: C.orange } : undefined}>{done[c.id] ? <FiCheck size={20} /> : <FiFlag size={20} />}</IconButton></td></tr>)}
+            <TableWrap tabIndex={0} role="region" aria-label="Cases"><table><thead><tr>{['Time', 'Diagnosis', 'Department', 'Patient', 'Visit', 'Severity', 'Source', 'Notify city'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>
+              {cases.map((c) => <tr key={c.id}><td>{c.time}</td><td><b>{c.code}</b></td><td>{c.dept}</td><td>{c.type}</td><td>{c.visit}</td><td><RiskBadge level={SEV[c.severity]}>{c.severity}</RiskBadge></td><td>{c.source === 'manual' ? 'You' : 'Sample'}</td><td><IconButton aria-label={`Flag ${c.code} for the city`} aria-pressed={!!done[c.id]} onClick={() => act(c.id, 'Flagged in this demo. The city was not told.')} style={done[c.id] ? { background: T.action } : undefined}>{done[c.id] ? <FiCheck size={20} /> : <FiFlag size={20} />}</IconButton></td></tr>)}
             </tbody></table></TableWrap>
           </Section>
-          <Section><h2>This week</h2><div style={{ marginTop: 12 }}><IllustrativeTag>Illustrative counts</IllustrativeTag></div><Columns style={{ height: 240, gap: 20 }}>{WEEK.map(([t, v]) => <div key={t}><span style={{ fontSize: 'clamp(28px, 4vw, 54px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 1 }}>{v}</span><span style={{ margin: '2px 0 8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span><i className={v === 65 ? 'now' : ''} style={{ height: `${v * 0.95}%` }} /></div>)}</Columns></Section>
+          <Section><Panel><header><h2>This week</h2><IllustrativeTag>Illustrative counts</IllustrativeTag></header><div className="in"><Columns $h={240} $gap={18}>{WEEK.map(([t, v]) => <div key={t}><b>{v}</b><span style={{ margin: '2px 0 8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span><i className={v === 65 ? 'now' : ''} style={{ height: `${v}%` }} /></div>)}</Columns></div></Panel></Section>
         </>
       )}
 
       {activeTab === 'Stock' && (
-        <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>Medicine</h1><div style={{ margin: '18px 0 28px' }}><IllustrativeTag>Illustrative stock</IllustrativeTag></div>
-          <Rows>{[...meds].sort((a, b) => a.stock / a.thresh - b.stock / b.thresh).map((m) => <li key={m.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '12px 24px', alignItems: 'center' }}><div><h3>{m.name}</h3><p>{m.stock} {m.unit} left. Reorder at {m.thresh}.</p><div style={{ marginTop: 10 }}><RiskBadge level={STOCK[m.status][0]}>{STOCK[m.status][1]}</RiskBadge></div></div>{m.status !== 'OK' && <Button $v={m.status === 'CRITICAL' ? 'primary' : 'line'} disabled={done[`m${m.id}`]} onClick={() => act(`m${m.id}`, 'Demo only. No order was placed.')}>{done[`m${m.id}`] ? 'Marked' : 'Order more'}</Button>}</li>)}</Rows></Section>
+        <><PageHead><h1>Medicine stock</h1><p>The mark on each bar is the reorder level.</p><div className="tags"><IllustrativeTag>Illustrative stock</IllustrativeTag></div></PageHead>
+          <Section><Rows>{[...meds].sort((a, b) => a.stock / a.thresh - b.stock / b.thresh).map((m) => <Row key={m.id}><span className={m.status === 'OK' ? 'i' : 'i hot'}>{React.createElement({ Diagnostic: TbFlask, 'IV Fluid': TbDroplet }[m.cat] || TbPill, { size: 25, 'aria-hidden': true })}</span><div className="m"><div className="t"><h3>{m.name}</h3><RiskBadge level={STOCK[m.status][0]}>{STOCK[m.status][1]}</RiskBadge></div><StockBar value={m.stock} limit={m.thresh} color={RISK[STOCK[m.status][0]].color} /><p>{m.stock} {m.unit} left. Reorder at {m.thresh}.</p></div>{m.status !== 'OK' && <Button $v={m.status === 'CRITICAL' ? 'primary' : 'line'} disabled={done[`m${m.id}`]} onClick={() => act(`m${m.id}`, 'Demo only. No order was placed.')}>{done[`m${m.id}`] ? 'Request noted' : 'Request restock'}</Button>}</Row>)}</Rows></Section></>
       )}
 
       {activeTab === 'Handover' && (
-        <Section style={{ maxWidth: 900 }}><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: '0 0 30px' }}>Hand over the shift</h1>
+        <><PageHead><h1>Shift handover</h1></PageHead><Section>
           <Choices $min="230px" role="group" aria-label="Shift">{['Morning, 6 am to 2 pm', 'Afternoon, 2 pm to 10 pm', 'Night, 10 pm to 6 am'].map((s) => <Choice key={s} type="button" aria-pressed={handoverShift === s} onClick={() => setHandoverShift(s)}>{s}</Choice>)}</Choices>
-          <Button style={{ marginTop: 18, minHeight: 56, fontSize: 17 }} onClick={generateHandover} disabled={handoverLoading}>Write the summary</Button>
+          <Button style={{ marginTop: 18, minHeight: 44, fontSize: 15 }} onClick={generateHandover} disabled={handoverLoading}>Prepare handover summary</Button>
           <div aria-live="polite" style={{ marginTop: 36 }}>
             {handoverLoading && <div role="status" aria-label="Writing the summary">{[70, 90, 50].map((w) => <div key={w} style={{ marginBottom: 14 }}><Skeleton $h={26} $w={`${w}%`} /></div>)}</div>}
             {handoverData && !handoverLoading && (
               <>
-                <Rows><li><h3>{handoverData.beds.replace('occupied', 'beds in use')}</h3><p>{handoverData.critical}</p></li><li><h3>{handoverData.cases} cases this shift</h3><p>{handoverData.severe} severe</p></li><li><h3>{handoverData.alerts} city alerts not yet seen</h3><p>Check the City alerts tab.</p></li></Rows>
-                <Field><label htmlFor="ho">Note for the next shift</label><Area id="ho" /></Field>
-                <Button $v="ink" style={{ marginTop: 16 }} disabled={done.handover} onClick={() => act('handover', 'Marked as done in this demo. Nothing was saved.')}>{done.handover ? 'Done' : 'Finish handover'}</Button>
+                <Tri><div><TbBed size={26} aria-hidden="true" /><b>{parseInt(handoverData.beds, 10)}</b><h3>beds in use</h3><p>{handoverData.critical}</p></div><div><TbReportMedical size={26} aria-hidden="true" /><b>{handoverData.cases}</b><h3>cases this shift</h3><p>{handoverData.severe} severe</p></div><div><TbBell size={26} aria-hidden="true" /><b>{handoverData.alerts}</b><h3>city alerts not yet seen</h3><p>Check the City alerts tab.</p></div></Tri>
+                <Field style={{ marginTop: 22 }}><label htmlFor="ho">Note for the next shift</label><TextArea id="ho" /></Field>
+                <Button $v="ink" style={{ marginTop: 16 }} disabled={done.handover} onClick={() => act('handover', 'Marked as done in this demo. Nothing was saved.')}>{done.handover ? 'Done' : 'Complete handover'}</Button>
               </>
             )}
           </div>
-        </Section>
+        </Section></>
       )}
 
       {activeTab === 'Alerts' && (
-        <Section><h1 style={{ fontSize: 'clamp(40px, 7vw, 96px)', fontWeight: 900, letterSpacing: '-0.06em', lineHeight: 0.92, margin: 0 }}>City alerts</h1><div style={{ margin: '18px 0 28px' }}><IllustrativeTag>Illustrative alerts</IllustrativeTag></div>
-          <Rows>{alerts.map((a) => <li key={a.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 32px', justifyContent: 'space-between', alignItems: 'center', opacity: 1 }}><div><h3 style={{ fontSize: 26, letterSpacing: '-0.04em' }}>{a.title}</h3><p style={{ color: C.ink, maxWidth: '56ch' }}>{a.desc}</p><p>{a.source}, {a.wards.map(wardNo).join(' and ')}. {a.time}.</p></div>{a.status === 'pending' ? <Button onClick={() => setAlerts(alerts.map((x) => (x.id === a.id ? { ...x, status: 'acknowledged' } : x)))}>Mark as seen</Button> : <b style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><FiCheck aria-hidden="true" /> Seen</b>}</li>)}</Rows></Section>
+        <><PageHead><h1>City alerts</h1><div className="tags"><IllustrativeTag>Illustrative alerts</IllustrativeTag></div></PageHead>
+          <Section><Rows>{alerts.map((a) => <Row key={a.id}><span className={a.status === 'pending' ? 'i hot' : 'i'}>{React.createElement(diseaseIcon(a.title.includes('Dengue') ? 'Dengue' : 'Typhoid'), { size: 25, 'aria-hidden': true })}</span><div className="m"><h3>{a.title}</h3><p style={{ color: T.ink, maxWidth: '56ch' }}>{a.desc}</p><p>{a.source}, {a.wards.map(wardNo).join(' and ')}. {a.time}.</p></div>{a.status === 'pending' ? <Button onClick={() => setAlerts(alerts.map((x) => (x.id === a.id ? { ...x, status: 'acknowledged' } : x)))}>Acknowledge alert</Button> : <b style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><FiCheck aria-hidden="true" /> Seen</b>}</Row>)}</Rows></Section></>
       )}
 
-      <Dialog open={showSurgePlan} onClose={() => setShowSurgePlan(false)} title="Surge plan" width={560}>
-        <div style={{ padding: '20px 24px 26px' }}><Choices $min="100%">{['Turn the isolation wing into extra ICU beds', 'Pause planned surgery', 'Call in chest specialists', 'Ask the city for dengue test kits'].map((t) => <Choice as="label" key={t}><input type="checkbox" />{t}</Choice>)}</Choices><Button $block style={{ marginTop: 20, minHeight: 54 }} onClick={() => { setShowSurgePlan(false); setDismissSurgeBanner(true); }}>Start the plan <FiArrowRight aria-hidden="true" /></Button></div>
+      <Dialog open={showSurgePlan} onClose={() => setShowSurgePlan(false)} title="Surge checklist" width={560}>
+        <div style={{ padding: '20px 24px 26px' }}><Choices $min="100%">{['Turn the isolation wing into extra ICU beds', 'Pause planned surgery', 'Call in chest specialists', 'Ask the city for dengue test kits'].map((t) => <Choice as="label" key={t}><input type="checkbox" />{t}</Choice>)}</Choices><Button $block style={{ marginTop: 20, minHeight: 44 }} onClick={() => { setShowSurgePlan(false); setDismissSurgeBanner(true); }}>Close checklist</Button></div>
       </Dialog>
-    </div>
+    </Shell>
   );
 }

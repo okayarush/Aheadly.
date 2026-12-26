@@ -1,27 +1,33 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import styled, { css, keyframes } from 'styled-components';
+import styled from 'styled-components';
 import { MapContainer, TileLayer, ImageOverlay, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FiActivity, FiSun, FiAlertCircle, FiUsers, FiTrash2, FiDroplet, FiAlertTriangle, FiArrowLeft, FiArrowRight, FiFeather, FiSunrise, FiPlayCircle, FiCheck, FiInfo, FiList } from 'react-icons/fi';
+import { LayoutGroup, MotionConfig, motion } from 'framer-motion';
+import { FiArrowRight, FiArrowUpRight, FiCheck, FiChevronLeft, FiChevronRight, FiCrosshair, FiLayers, FiMap, FiMinus, FiMoon, FiPlus, FiSearch, FiSun, FiTable, FiTrash2, FiX } from 'react-icons/fi';
 import 'leaflet/dist/leaflet.css';
-import { DiseaseDataManager } from '../utils/DiseaseDataManager';
 import { CommunitySanitationManager } from '../utils/CommunitySanitationManager';
 import { CommunityIntelligenceManager } from '../utils/CommunityIntelligenceManager';
 import { TelegramReportsManager } from '../utils/TelegramReportsManager';
-import { EnvironmentalDataManager } from '../utils/EnvironmentalDataManager';
-import { wardVulnerabilityData, wardData } from '../data/unifiedHealthData';
+import { wardVulnerabilityData } from '../data/unifiedHealthData';
 import { formatDiseaseSignalFromData } from '../services/diseaseService';
 import { getNDVIStatus, getNDVIReason, getStagnationReason, getHeatRiskReason } from '../utils/RiskCalculator';
 import { plannerQueue } from '../services/plannerState';
-import { C, RISK } from '../cue/tokens';
-import { Button, Dialog, IconButton, IllustrativeTag, Micro, NumberTicker, RiskBadge, Skeleton } from '../cue/ui';
-import MorningBrief from '../cue/MorningBrief';
-import LeafletWardField, { DARK_TILES, TILE_CREDIT, FitCity } from '../cue/map/LeafletWardField';
-import { WARDS, wardById, wardNo, profileOf, actionsFor, hriValues, HOSPITALS, signalSources, loadGeo } from '../cue/map/wardModel';
-import { useReduced } from '../cue/motion';
-import { sound } from '../cue/sound';
+import { BANDS, RISK } from '../cue/tokens';
+import { Button, Dialog, IllustrativeTag, Micro, RiskBadge, Skeleton } from '../cue/ui';
+import { TableWrap } from '../cue/Page';
+import { T, glass } from '../cue/theme';
+import { BottomSheet, RiskScale, Segmented, SPRING, useMedia } from '../cue/glass';
+import Metric, { MetricGrid } from '../cue/Metric';
+import { ISSUE_ICONS, LAYER_ICON, VULN_ICON, actionIcon, diseaseIcon } from '../cue/glass/icons';
+import { DayBars, Droplet, Leaf, Thermometer } from '../cue/glass/gauges';
+import { trendWord } from '../cue/metrics';
+import { recommendationsFor } from '../cue/recommend';
+import { toggleAppearance, useAppearance } from '../cue/appearance';
+import useWardData from '../cue/useWardData';
+import LeafletWardField, { MAP_TILES, TILE_CREDIT, MapCamera } from '../cue/map/LeafletWardField';
+import { WARDS, wardById, wardName, wardNo, profileOf, hriValues, HOSPITALS, loadGeo } from '../cue/map/wardModel';
 
 const CARTO_KEY = process.env.REACT_APP_CARTO_API_KEY || 'cb1_3hlv_1_982b84f1e84c5c6d42d8bd17';
 const NDVI_BOUNDS = [[17.579895034149004, 75.81045030614305], [17.73157117798467, 75.96217773858825]];
@@ -36,10 +42,9 @@ const HEALTH_CONTEXT = {
   'Overflowing Public Bin': 'Overflowing bins attract pests and animals, which can spread waste and pathogens nearby.',
   'Broken Public Toilet': 'Without working sanitation, open defecation and hygiene-related exposure increase.',
 };
-const ISSUE_ICON = { 'Uncollected Garbage': FiTrash2, 'Open Drain / Sewage': FiAlertCircle, 'Stagnant Water': FiDroplet, 'Overflowing Public Bin': FiTrash2, 'Broken Public Toilet': FiAlertTriangle };
-const issueIcon = Object.fromEntries(Object.entries(ISSUE_ICON).map(([k, Icon]) => [k, L.divIcon({
+const issueIcon = Object.fromEntries(Object.entries(ISSUE_ICONS).map(([k, Icon]) => [k, L.divIcon({
   className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -11],
-  html: renderToStaticMarkup(<div style={{ width: 22, height: 22, background: C.cream, color: C.ink, display: 'grid', placeItems: 'center', boxShadow: `0 0 0 2px ${C.ink}` }}><Icon size={13} /></div>),
+  html: renderToStaticMarkup(<div style={{ width: 22, height: 22, background: '#fff', color: '#1D1D1F', borderRadius: 11, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.3)' }}><Icon size={13} /></div>),
 })]));
 // Four pins per ward at most, one of each issue type first, then the newest.
 // Pins that would cover a ward number or another pin wait until the map is zoomed in.
@@ -62,133 +67,149 @@ function ReportPins({ all, field }) {
   }));
   return shown.map((r) => (
     <Marker key={r.id} position={[r.latitude, r.longitude]} icon={issueIcon[r.issue_type] || issueIcon['Uncollected Garbage']} alt={r.issue_type}>
-      <Popup minWidth={240} autoPanPaddingTopLeft={[60, 84]} autoPanPaddingBottomRight={[20, 30]}><div style={{ padding: 16 }}><Micro $ink>{r.isMock ? 'Illustrative report' : r.source === 'telegram' ? 'Telegram bot report' : 'Community report'}</Micro>
-        <h4 style={{ fontSize: 17, margin: '4px 0 2px' }}>{r.issue_type}</h4><div style={{ color: C.greyInk, fontSize: 13 }}>{wardNo(r.sector)}</div>
+      <Popup minWidth={240} autoPanPaddingTopLeft={[60, 84]} autoPanPaddingBottomRight={[20, 30]}><div style={{ padding: 16 }}><Micro>{r.isMock ? 'Illustrative report' : r.source === 'telegram' ? 'Telegram bot report' : 'Community report'}</Micro>
+        <h4 style={{ fontSize: 17, margin: '4px 0 2px' }}>{r.issue_type}</h4><div style={{ color: T.grey, fontSize: 13 }}>{wardNo(r.sector)}</div>
         <div style={{ fontSize: 13, marginTop: 10 }}>{HEALTH_CONTEXT[r.issue_type] || 'This issue needs municipal attention.'}</div></div></Popup>
     </Marker>
   ));
 }
-const INSIGHT = { Outbreak: 'Larviciding, fogging and case isolation recommended now.', Rising: 'Targeted surveillance and source reduction within 48 hours.', Stable: 'Keep monitoring. No immediate action required.' };
-const trendKey = (t) => { const s = String(t || '').toLowerCase(); return s.includes('outbreak') || s === 'surge' ? 'Outbreak' : s.includes('rising') ? 'Rising' : 'Stable'; };
 
 const HEAT = { EXTREME: ['CRITICAL', 'Extreme'], HIGH: ['HIGH', 'High'], MODERATE: ['MODERATE', 'Moderate'], LOW: ['LOW', 'Low'] };
 const STAG = { HIGH: ['HIGH', 'High'], MEDIUM: ['MODERATE', 'Medium'], LOW: ['LOW', 'Low'] };
-const ndviBand = (m) => (m < 0.15 ? ['HIGH', 'Very low'] : m < 0.25 ? ['MODERATE', 'Low'] : ['LOW', 'Healthy']);
+const ndviBand = (m) => (m < 0.15 ? ['HIGH', 'Very low'] : m < 0.25 ? ['MODERATE', 'Low'] : ['LOW', 'Adequate']);
 
 const LAYERS = {
-  hri: { name: 'Health Risk Index', icon: FiActivity, src: 'Illustrative', note: 'One score per ward, 0 to 100, from disease, heat, water, vegetation and sanitation signals.', legend: [['LOW', 'Low, 0 to 44'], ['MODERATE', 'Moderate, 45 to 64'], ['HIGH', 'High, 65 to 79'], ['CRITICAL', 'Severe, 80 to 100']] },
-  disease: { name: 'Disease signals', icon: FiAlertCircle, src: 'Illustrative', note: 'Reported cases by ward. Number shown is active cases of the leading disease.', legend: [['LOW', 'Low'], ['MODERATE', 'Moderate, stable'], ['HIGH', 'High, rising'], ['CRITICAL', 'Outbreak']] },
-  community: { name: 'Community reports', icon: FiUsers, src: 'Seeded reports, plus bot submissions', note: 'Sanitation reports in the last 7 days. Clusters can point to breeding sites and contamination. Zoom in to see more pins.', legend: [['LOW', '0 to 2 reports'], ['MODERATE', '3 to 5'], ['HIGH', '6 or more']] },
-  heat: { name: 'Urban heat', icon: FiSun, src: 'Satellite, date not recorded', note: 'Mean land surface temperature in °C, combined with vegetation cover.', legend: [['LOW', 'Low'], ['MODERATE', 'Moderate'], ['HIGH', 'High'], ['CRITICAL', 'Extreme']] },
-  stagnation: { name: 'Water stagnation', icon: FiDroplet, src: 'Modelled from vegetation and ward size', note: 'How likely water is to pool after rain. Pooled water is where mosquitoes breed.', legend: [['LOW', 'Low'], ['MODERATE', 'Medium'], ['HIGH', 'High']] },
-  ndvi: { name: 'Vegetation (NDVI)', icon: FiFeather, src: 'Satellite, 2023', note: 'Green cover by ward. Sparse cover holds heat and drains poorly.', legend: [['LOW', 'Healthy, 0.25 and up'], ['MODERATE', 'Low, 0.15 to 0.25'], ['HIGH', 'Very low, under 0.15']] },
+  hri: { name: 'Health Risk Index', short: 'Risk index', src: 'Illustrative', note: 'Overall public health risk per ward, 0 (lowest) to 100 (highest). Wards at 65 or above need a response.', legend: BANDS.slice().reverse().map((k) => [k, `${RISK[k].word}, ${RISK[k].range}`]) },
+  disease: { name: 'Reported disease', short: 'Disease', src: 'Illustrative. Sample hospital records, current week', note: 'Active cases of the leading disease in each ward. Colour shows priority: rising counts rank higher.', legend: [['CRITICAL', 'Severe, rapidly rising'], ['HIGH', 'High, rising'], ['MODERATE', 'Moderate, stable'], ['LOW', 'Low']] },
+  community: { name: 'Community reports', short: 'Reports', src: 'Sample reports, plus reports submitted here', note: 'Sanitation problems reported by residents in the last 7 days. Zoom in to see more individual reports.', legend: [['HIGH', '6 or more reports'], ['MODERATE', '3 to 5 reports'], ['LOW', '0 to 2 reports']] },
+  heat: { name: 'Surface temperature', short: 'Temperature', src: 'Measured. Satellite file, date not recorded', note: 'Average land surface temperature in °C. The risk level also considers vegetation cover.', legend: [['CRITICAL', 'Extreme'], ['HIGH', 'High'], ['MODERATE', 'Moderate'], ['LOW', 'Low']] },
+  stagnation: { name: 'Water stagnation risk', short: 'Stagnation', src: 'Modelled from vegetation and ward area', note: 'Likelihood that water collects after rain, which allows mosquitoes to breed.', legend: [['HIGH', 'High'], ['MODERATE', 'Medium'], ['LOW', 'Low']] },
+  ndvi: { name: 'Vegetation (NDVI)', short: 'Vegetation', src: 'Measured. Satellite file, 2023', note: 'Density of plant cover, 0 to 1. Sparse cover retains heat.', legend: [['HIGH', 'Very low, under 0.15'], ['MODERATE', 'Low, 0.15 to 0.25'], ['LOW', 'Adequate, 0.25 and above']] },
 };
 
-/* ---------- layout ---------- */
-const Page = styled.div`height: 100%; min-height: 620px; display: flex; flex-direction: column; background: ${C.cream}; @media (max-width: 1024px) { height: auto; min-height: 0; }`;
-const Header = styled.header`
-  display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding: 20px 28px 18px; flex-shrink: 0;
-  h1 { font-size: clamp(28px, 3.1vw, 44px); font-weight: 900; letter-spacing: -0.05em; line-height: 1; margin: 0; }
-  .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 14px; color: ${C.grey}; }
-  .act { display: flex; gap: 8px; flex-wrap: wrap; }
-  @media (max-width: 640px) { padding: 18px 16px; .act { width: 100%; } .act button { flex: 1; padding-left: 10px; padding-right: 10px; } }
-`;
-const Stage = styled.section`flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 372px; background: ${C.ink}; color: ${C.cream}; @media (max-width: 1024px) { grid-template-columns: 1fr; }`;
-const MapBox = styled.div`position: relative; min-width: 0; min-height: 0; @media (max-width: 1024px) { height: 62vh; min-height: 400px; } @media (max-width: 640px) { height: 54vh; min-height: 360px; }`;
-const Side = styled.aside`border-left: 1px solid ${C.inkLine}; overflow-y: auto; min-height: 0; background: ${C.ink2}; @media (max-width: 1024px) { border-left: 0; border-top: 1px solid ${C.inkLine}; overflow: visible; }`;
-const Sec = styled.div`padding: 20px 22px; border-bottom: 1px solid ${C.inkLine}; @media (max-width: 640px) { padding: 18px 16px; }`;
-const Key = styled.div`
-  position: absolute; left: 16px; bottom: 16px; z-index: 800; display: flex; flex-wrap: wrap; gap: 6px 16px; background: ${C.ink}; border: 1px solid ${C.inkLine}; padding: 9px 12px; font-size: 12px; font-weight: 600; color: ${C.cream}; pointer-events: none;
-  span { display: inline-flex; align-items: center; gap: 7px; } i { width: 9px; height: 9px; display: block; }
-  @media (max-width: 640px) { display: none; }
-`;
-const LayerBtn = styled.button`
-  && { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: transparent; color: ${C.cream}; font-size: 14px; font-weight: 600; text-align: left; transition: background 140ms, color 140ms; }
-  &&:hover { background: ${C.ink3}; }
-  &&[aria-pressed="true"] { background: ${C.orange}; color: ${C.ink}; font-weight: 800; }
-  i { margin-left: auto; width: 14px; height: 14px; border: 2px solid currentColor; display: grid; place-items: center; }
-  &&[aria-pressed="true"] i::after { content: ''; width: 6px; height: 6px; background: currentColor; }
-`;
-const Legend = styled.ul`list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-top: 14px; font-size: 13px; font-weight: 600; li { display: flex; align-items: center; gap: 9px; } i { width: 14px; height: 14px; flex-shrink: 0; }`;
-const TopRow = styled.button`
-  && { width: 100%; display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; background: transparent; color: ${C.cream}; text-align: left; border-bottom: 1px solid ${C.inkLine}; }
-  &&:hover .nm { text-decoration: underline; text-underline-offset: 3px; } .hv { font-size: 24px; font-weight: 900; letter-spacing: -0.05em; } .nm { font-size: 14px; font-weight: 700; } &:last-child { border-bottom: 0; }
-`;
-const Select = styled.select`&& { width: 100%; min-height: 44px; background: ${C.ink}; color: ${C.cream}; border: 1px solid ${C.inkLine}; font-size: 14px; font-weight: 600; padding: 0 12px; }`;
-
-const slide = keyframes`from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none }`;
-const Ward = styled.div`animation: ${slide} 280ms cubic-bezier(.16,1,.3,1);`;
-const shake = keyframes`0%,100% { transform: none } 12% { transform: translate(-7px,3px) } 28% { transform: translate(6px,-4px) } 45% { transform: translate(-4px,2px) } 62% { transform: translate(3px,-1px) } 80% { transform: translate(-1px,1px) }`;
-const split = keyframes`0% { text-shadow: -10px 0 ${C.red}, 10px 0 #58D6FF } 100% { text-shadow: 0 0 transparent, 0 0 transparent }`;
-const Impact = styled.div`
-  ${(p) => p.$hit && css`animation: ${shake} 360ms linear; .num { animation: ${split} 380ms cubic-bezier(.16,1,.3,1); }`}
-  .num { font-size: 132px; font-weight: 900; letter-spacing: -0.075em; line-height: .82; margin-left: -6px; } .of { font-size: 16px; font-weight: 700; color: ${C.greyInk}; margin-left: 12px; }
-`;
-const Facts = styled.dl`display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; dt { font-size: 12px; font-weight: 600; color: ${C.greyInk}; margin-bottom: 2px; } dd { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; } dd small { font-size: 12px; font-weight: 600; color: ${C.greyInk}; letter-spacing: 0; display: block; }`;
-const Acts = styled.ol`list-style: none; li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid ${C.inkLine}; font-size: 14px; font-weight: 700; line-height: 1.3; } li:last-child { border: 0; } li span { color: ${C.greyInk}; font-weight: 600; font-size: 12px; white-space: nowrap; }`;
-const Para = styled.p`font-size: 14px; line-height: 1.55; color: ${(p) => (p.$light ? C.ink : '#DDD5CA')};`;
-
-const Head = ({ children, right }) => <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}><h3 aria-level={2} style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>{children}</h3>{right}</div>;
+/* ---------- layout: a full-window map with floating panels ---------- */
+const SIDE = 392; const NAV_W = 244; const GAP = 12;
+const Page = styled.div`position: relative; height: 100%; overflow: hidden; isolation: isolate; font-family: var(--t-font); color: ${T.ink}; background: var(--t-map); -webkit-font-smoothing: antialiased;
+  h2 { font-size: 26px; font-weight: 700; letter-spacing: -.022em; line-height: 1.15; } h3 { font-size: 17px; font-weight: 650; letter-spacing: -.012em; line-height: 1.3; margin: 0 0 10px; } p { font-size: 14px; line-height: 1.5; }`;
+const MapBox = styled.div`position: absolute; inset: 0; isolation: isolate; z-index: 0; .leaflet-bottom.leaflet-right { right: ${(p) => p.$right}px; bottom: ${(p) => p.$bottom}px; transition: right 300ms, bottom 300ms; }`;
+const Bar = styled.div`position: absolute; z-index: 900; top: ${GAP}px; left: ${NAV_W + GAP}px; right: ${(p) => p.$right}px; display: flex; gap: 8px; justify-content: space-between; pointer-events: none; > * { pointer-events: auto; ${glass} border-radius: 14px; } > *:only-child { margin-left: auto; } @media (max-width: 1024px) { top: 68px; left: 8px; right: 8px; }`;
+const Side = styled(motion.aside)`position: absolute; z-index: 1000; right: ${GAP}px; top: ${GAP}px; bottom: ${GAP}px; width: ${SIDE - GAP}px; overflow-y: auto; overscroll-behavior: contain; ${glass} background: var(--t-panel); border-radius: 20px;`;
+const Pad = styled.div`padding: 20px 20px 8px; @media (max-width: 1024px) { padding: 4px 18px 8px; }`;
+const Tools = styled.div`position: absolute; z-index: 900; right: ${(p) => p.$right}px; bottom: ${GAP + 26}px; display: grid; gap: 8px; justify-items: end; @media (max-width: 1024px) { right: 8px; top: 126px; bottom: auto; }`;
+const Stack = styled.div`display: grid; ${glass} border-radius: 14px; overflow: hidden; button { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; background: none; color: ${T.ink}; border-bottom: 1px solid ${T.line}; transition: background 140ms; } button:last-child { border-bottom: 0; } button:hover { background: ${T.fill}; } button:active svg { transform: scale(.88); } svg { transition: transform 140ms; } button:focus-visible { outline-offset: -3px; } @media (pointer: coarse) { button { width: 44px; height: 44px; } }`;
+const Menu = styled(motion.div)`position: absolute; right: 52px; top: 0; width: 230px; padding: 6px; ${glass} background: var(--t-panel); border-radius: 14px; transform-origin: 100% 40px; label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; font-size: 14px; cursor: pointer; } label:hover { background: ${T.fill}; } input { width: 17px; height: 17px; padding: 0; margin: 0; accent-color: ${T.btn}; }`;
+const Key = styled.div`font-size: 13px; line-height: 1.4; b { font-weight: 600; display: block; } small { display: block; font-size: 12px; color: ${T.grey}; margin-bottom: 9px; } ul { list-style: none; display: grid; gap: 6px; } li { display: flex; align-items: center; gap: 9px; } i { width: 16px; height: 16px; border-radius: 5px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.22); } .h { width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #1D1D1F; border: 1.4px solid #1D1D1F; display: grid; place-items: center; font: 700 9px var(--t-font); }
+  &.map { position: absolute; z-index: 800; left: ${NAV_W + GAP}px; bottom: ${GAP}px; @media (max-width: 1500px) { bottom: 100px; } max-width: 250px; padding: 13px 16px; ${glass} border-radius: 16px; pointer-events: none; } &.side { margin: 14px 0 4px; ul { grid-template-columns: 1fr 1fr; } }`;
+const Find = styled.div`position: relative; margin: 16px 0 8px; svg { position: absolute; left: 12px; top: 50%; margin-top: -8px; color: ${T.grey}; pointer-events: none; } && input { width: 100%; height: 40px; border: 0; border-radius: 11px; padding: 0 12px 0 36px; font: 400 15px var(--t-font); background: ${T.fill}; color: ${T.ink}; } input::placeholder { color: ${T.grey}; opacity: 1; } @media (pointer: coarse) { && input { height: 44px; font-size: 16px; } }`;
+const List = styled.ul`list-style: none; margin: 0 -10px;`;
+const Row = styled.button`&& { width: 100%; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 13px; background: none; color: ${T.ink}; text-align: left; font: 400 13px/1.35 var(--t-font); transition: background 140ms, transform 160ms; } &&:hover { background: ${T.fill}; } &&:active { transform: scale(.985); } &&:focus-visible { outline-offset: -2px; } b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.01em; } .m { color: ${T.grey}; } .v { font-size: 17px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: right; } > svg { color: ${T.grey}; }`;
+const Tile = styled(motion.span)`display: grid; place-items: center; width: ${(p) => p.$s}px; height: ${(p) => p.$s}px; border-radius: ${(p) => Math.round(p.$s * 0.29)}px; background: ${(p) => p.$c}; color: ${(p) => p.$on}; font-size: ${(p) => Math.round(p.$s * 0.38)}px; font-weight: 650; letter-spacing: -.02em; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); transition: background 320ms;`;
+const Back = styled.button`&& { display: inline-flex; align-items: center; gap: 3px; margin: -4px 0 12px -6px; padding: 4px 8px 4px 2px; min-height: 32px; border-radius: 9px; background: none; color: ${T.action}; font: 500 15px var(--t-font); } &&:hover { background: ${T.fill}; } @media (pointer: coarse) { && { min-height: 44px; } }`;
+const Score = styled.div`margin-top: 18px; display: flex; align-items: baseline; gap: 8px; b { font-size: 44px; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; } span { font-size: 15px; color: ${T.grey}; } > :last-child { margin-left: auto; align-self: center; color: ${T.ink}; }`;
+const Block = styled.section`padding: 20px 0 4px; .tiles > div > div:first-child:nth-last-child(odd) { grid-column: 1 / -1; }`;
+const Steps = styled.ol`list-style: none; border-radius: 14px; background: var(--t-tile); li > i { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: ${T.actionSoft}; color: ${T.action}; } li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px 14px; font-size: 13px; color: ${T.grey}; } li + li { border-top: 1px solid ${T.line}; } b { font-size: 14px; font-weight: 600; color: ${T.ink}; } em { font-style: normal; font-size: 14px; font-weight: 600; color: ${T.ink}; font-variant-numeric: tabular-nums; }`;
+const Dock = styled.div`position: sticky; bottom: 0; z-index: 2; padding: 12px 20px 16px; @media (max-width: 1024px) { &::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--t-surface); } } background: linear-gradient(to top, var(--t-surface) 70%, transparent); && button { min-height: 46px; border-radius: 13px; font-size: 15px; }`;
+const Cell = styled.button`&& { background: none; padding: 0; color: ${T.action}; font: inherit; font-weight: 600; text-align: left; min-height: 24px; } &&:hover { text-decoration: underline; }`;
+const Sheet = styled(motion.section)`position: absolute; z-index: 850; left: ${NAV_W + GAP}px; top: 66px; bottom: ${GAP}px; right: ${(p) => p.$right}px; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: ${T.surface}; box-shadow: var(--t-shadow); header { padding: 20px 22px 14px; p { color: ${T.grey}; margin-top: 4px; } } @media (max-width: 1024px) { left: 8px; right: 8px; top: 126px; bottom: 8px; header { padding: 16px 16px 12px; } }`;
+const Cover = styled.div`position: absolute; inset: 0; z-index: 950; display: grid; place-items: center; background: var(--t-map); padding: 24px; text-align: center;`;
+const Kinds = styled.ul`list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; li { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; } svg { color: ${T.grey}; }`;
+const Arrow = styled.span`display: inline-flex; vertical-align: -3px; margin-left: 5px; color: ${(p) => (p.$up ? 'var(--t-severe)' : T.grey)};`;
+// Reports from the last 7 days in one ward, counted by problem. Same window and sources as the ward total.
+const reportKinds = (id) => {
+  const from = Date.now() - 7 * 864e5; const n = {};
+  [...CommunitySanitationManager.getAllReports(), ...TelegramReportsManager.getAll().filter((r) => r.type === 'sanitation')].forEach((r) => { if (r.sector === id && new Date(r.timestamp) >= from) n[r.issue_type] = (n[r.issue_type] || 0) + 1; });
+  return Object.entries(n).filter(([k]) => ISSUE_ICONS[k]).sort((a, b) => b[1] - a[1]);
+};
+const place = (w) => w.label || w.no;
 
 /* ---------- ward panel ---------- */
-function HriLanding({ ward, onLand }) {
-  const [hit, setHit] = useState(false);
-  const landed = useCallback(() => {
-    onLand();
-    if (ward.level === 'CRITICAL') { setHit(true); setTimeout(() => setHit(false), 420); }
-  }, [ward, onLand]);
+function WardPanel({ id, layer, tables, onLayer, onPreview, onBack, onCaseLog, onScience, queued, onQueue, onPlanner }) {
+  const w = wardById[id]; const p = profileOf(id); const k = id.toLowerCase(); const heat = tables.heat[k]; const stag = tables.stag[k]; const ndvi = tables.ndvi[k];
+  const v = wardVulnerabilityData[id]; const risk = CommunityIntelligenceManager.getSectorRisk(id); const recs = recommendationsFor(id, tables);
+  const temps = Object.values(tables.heat).map((h) => h.meanLst); const mean = temps.reduce((a, b) => a + b, 0) / (temps.length || 1); const low = Math.floor(Math.min(...temps)) - 1; const high = Math.ceil(Math.max(...temps)) + 1;
+  const gap = heat ? Math.round((heat.meanLst - mean) * 10) / 10 : 0; const lead = formatDiseaseSignalFromData(id, tables.disease[id] || {}).primary; const days = lead.activeCases ? lead.timeline.map((d) => d.cases).reverse() : null;
+  const word = trendWord(p.trend); const kinds = reportKinds(id); const Trend = word === 'Stable' ? FiArrowRight : FiArrowUpRight;
+  const on = (k, name) => ({ on: layer === k, name, toggle: () => onLayer(layer === k ? 'hri' : k), preview: onPreview && ((x) => onPreview(x ? k : null)) });
+  const rise = (n) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { ...SPRING, delay: 0.04 * n } });
   return (
-    <Impact $hit={hit}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 112 }}><span className="num"><NumberTicker value={ward.hri} duration={940} onLand={landed} /></span><span className="of">out of 100</span></div>
-    </Impact>
+    <>
+      <Pad>
+        <Back type="button" onClick={onBack}><FiChevronLeft size={20} aria-hidden="true" />All wards</Back>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <Tile layoutId={`ward-${id}`} transition={SPRING} $s={52} $c={RISK[w.level].color} $on={RISK[w.level].on} aria-hidden="true">{id.slice(-2)}</Tile>
+          <motion.div {...rise(0)} style={{ minWidth: 0 }}><h2 tabIndex={-1} data-ward-title style={{ outline: 'none' }}>{place(w)}</h2><div style={{ fontSize: 14, color: T.grey, marginTop: 2 }}>{w.label ? `${w.no}, Solapur` : 'Solapur'}</div></motion.div>
+        </div>
+        <motion.div {...rise(1)}>
+          <Score><b>{w.hri}</b><span>out of 100</span><RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge></Score>
+          <RiskScale key={id} value={w.hri} level={w.level} />
+          <p style={{ marginTop: 32 }}><b style={{ fontWeight: 600 }}>Health Risk Index.</b> {w.hri >= 65 ? 'Above the response threshold, so this ward needs a response.' : 'Below the response threshold. Continue routine monitoring.'} Illustrative.</p>
+        </motion.div>
+        <Block as={motion.section} {...rise(2)}>
+          <h3>Current indicators</h3>
+          <div className="tiles"><MetricGrid $min="145px">
+            <Metric k="cases" name={`Reported ${p.disease.toLowerCase()} cases`} value={p.cases} Icon={diseaseIcon(p.disease)} map={on('disease', 'reported disease')} note={<>Trend: {word.toLowerCase()}<Arrow $up={word !== 'Stable'}><Trend size={16} aria-hidden="true" /></Arrow></>}
+              wide art={days && <><DayBars data={days} color={word === 'Stable' ? 'var(--t-action)' : 'var(--t-severe)'} /><div style={{ fontSize: 12, color: T.grey, marginTop: 4, textAlign: 'right' }}>Daily, last 30 days</div></>} />
+            <Metric k="lst" name="Surface temperature" value={heat ? heat.meanLst.toFixed(1) : 'No data'} map={heat && on('heat', 'surface temperature')} note={heat && `${HEAT[heat.risk][1]} heat risk, ${gap ? `${Math.abs(gap).toFixed(1)}° ${gap > 0 ? 'above' : 'below'}` : 'equal to'} the ward average`}
+              art={heat && <Thermometer value={heat.meanLst} min={low} max={high} mean={mean} color={RISK[HEAT[heat.risk][0]].color} />} extra={heat && `The thermometer runs from ${low} to ${high} °C. Its tick marks the average of the ${temps.length} wards, ${mean.toFixed(1)} °C.`} /><Metric k="stag" value={stag ? STAG[stag.level][1] : 'No data'} map={stag && on('stagnation', 'water stagnation risk')} art={stag && <Droplet level={stag.level} />} extra="The droplet shows the level, low, medium or high. It is not a water depth." />
+            <Metric k="reports" value={risk.count} Icon={LAYER_ICON.community} map={on('community', 'community reports')} note={risk.count ? `Most common: ${String(risk.dominantIssue).toLowerCase()}` : 'None received'}>
+              {kinds.length > 0 && <Kinds aria-label="Reports by problem">{kinds.map(([t, n]) => { const I = ISSUE_ICONS[t]; return <li key={t} title={t}><I size={17} aria-hidden="true" />{n}<span className="sr-only"> {t}</span></li>; })}</Kinds>}
+            </Metric><Metric k="ndvi" unit="of 1" value={ndvi ? ndvi.mean.toFixed(2) : 'No data'} map={ndvi && on('ndvi', 'vegetation')} note={ndvi && `${ndviBand(ndvi.mean)[1]} cover`} art={ndvi && <Leaf value={ndvi.mean} />} extra="The leaf fills from 0 at the bottom to 1 at the top." />
+          </MetricGrid></div>
+          {layer === 'heat' && heat && <p style={{ marginTop: 12 }}>{getHeatRiskReason(heat.risk)}</p>}
+          {layer === 'stagnation' && stag && <p style={{ marginTop: 12 }}>{getStagnationReason(stag.level)} Mean slope {stag.slope}°, ward area {stag.totalArea.toFixed(1)} km².</p>}
+          {layer === 'ndvi' && ndvi && <p style={{ marginTop: 12 }}>{getNDVIReason(getNDVIStatus(ndvi.mean))}</p>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><Button $v="line" onClick={onCaseLog}>View case history</Button>{(layer === 'stagnation' || layer === 'ndvi') && <Button $v="line" onClick={() => onScience(layer === 'ndvi' ? 'ndvi' : 'mndwi')}>View measurement method</Button>}</div>
+        </Block>
+        <Block as={motion.section} {...rise(3)}>
+          <h3>Recommended interventions</h3>
+          <Steps>{recs.slice(0, 3).map((a) => { const I = actionIcon(a.name); return <li key={a.id}><i><I size={20} aria-hidden="true" /></i><b>{a.title}</b><em>{a.hriReduction ? `−${a.hriReduction} points` : ''}</em><span>{a.lead || 'Lead department not yet specified'}</span></li>; })}</Steps>
+          <p style={{ color: T.grey, fontSize: 13, marginTop: 10 }}>Points show the projected change in the Health Risk Index, an untested planning assumption. Evidence and resources are in intervention planning.</p>
+        </Block>
+        {v && <Block as={motion.section} {...rise(4)}><h3>Population vulnerability</h3><MetricGrid $min="145px"><Metric k="vuln" Icon={VULN_ICON.vuln} value={v.vulnerability_multiplier.toFixed(2)} /><Metric k="vacc" Icon={VULN_ICON.vacc} value={v.vaccination_coverage} /><Metric k="elderly" Icon={VULN_ICON.elderly} value={v.elderly_percent} /><Metric k="comorbid" Icon={VULN_ICON.comorbid} value={v.comorbidity_burden} /></MetricGrid></Block>}
+      </Pad>
+      <Dock>{queued ? <Button $block onClick={onPlanner}><FiCheck size={17} aria-hidden="true" />Open {w.no} plan</Button> : <Button $block onClick={onQueue}>Add {w.no} to intervention planning</Button>}</Dock>
+    </>
   );
 }
 
-function WardPanel({ id, layer, tables, onBack, onLand, onCaseLog, onScience, queued, onQueue, onPlanner }) {
-  const w = wardById[id]; const p = profileOf(id); const k = id.toLowerCase();
-  const d = tables.disease[id] || {}; const heat = tables.heat[k]; const stag = tables.stag[k]; const ndvi = tables.ndvi[k];
-  const wd = wardData[id] || {}; const v = wardVulnerabilityData[id]; const signal = formatDiseaseSignalFromData(id, d); const primary = signal.primary;
-  const risk = CommunityIntelligenceManager.getSectorRisk(id); const actions = actionsFor(id).slice(0, 3);
+/* ---------- all wards ---------- */
+const RANK = { CRITICAL: 0, HIGH: 1, MODERATE: 2, LOW: 3, MINIMAL: 4 };
+function WardList({ layer, values, onPick, onPoint, children }) {
+  const [q, setQ] = useState(''); const info = LAYERS[layer];
+  const rows = useMemo(() => [...WARDS].sort((a, b) => { if (layer === 'hri') return b.hri - a.hri; const x = values[a.id]; const y = values[b.id]; const d = (parseFloat(y.label) || 0) - (parseFloat(x.label) || 0); return RANK[x.level] - RANK[y.level] || (layer === 'ndvi' ? -d : d) || a.id.localeCompare(b.id); }), [layer, values]);
+  const s = q.trim().toLowerCase(); const shown = rows.filter((w) => !s || `${w.no} ${w.label}`.toLowerCase().includes(s));
+  const meta = (w) => { const v = values[w.id]; if (layer === 'hri') return `${RISK[w.level].word} risk`; if (layer === 'disease') return v.word.replace('active cases, ', ''); if (layer === 'community') return `${v.label === 1 ? 'Report' : 'Reports'} in 7 days`; if (layer === 'heat') return v.word.replace('°C, ', '').replace(/^./, (c) => c.toUpperCase()); if (layer === 'ndvi') return v.word.replace('NDVI, ', '').replace(/^./, (c) => c.toUpperCase()); return 'Stagnation risk'; };
   return (
-    <Ward key={id}>
-      <Sec>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '-8px 0 12px -12px' }}><IconButton $ink onClick={onBack} aria-label="Back to layers"><FiArrowLeft size={20} /></IconButton><span style={{ fontSize: 13, fontWeight: 600, color: C.greyInk }}>All wards</span></div>
-        <h2 tabIndex={-1} data-ward-title style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-0.04em', marginBottom: 18, outline: 'none', boxShadow: 'none' }}>{w.no}{w.label && <span style={{ color: C.greyInk, fontWeight: 600 }}> {w.label}</span>}</h2>
-        <HriLanding ward={w} onLand={onLand} />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}><RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge><IllustrativeTag ink /></div>
-      </Sec>
+    <Pad style={{ paddingBottom: 14 }}>
+      <h2>Solapur wards</h2>
+      <p style={{ color: T.grey, marginTop: 6 }}>{info.note}</p>
+      {children}
+      <Find><FiSearch size={16} aria-hidden="true" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a ward" aria-label="Find a ward by number or name" /></Find>
+      <List aria-label={`Wards, highest concern first, by ${info.name.toLowerCase()}`}>
+        {shown.map((w) => { const v = values[w.id]; const r = RISK[v.level || 'LOW']; return (
+          <motion.li key={w.id} layout="position" transition={SPRING}>
+            <Row type="button" onClick={() => onPick(w.id)} onMouseEnter={() => onPoint(w.id)} onMouseLeave={() => onPoint(null)} onFocus={() => onPoint(w.id)} onBlur={() => onPoint(null)}>
+              <Tile layoutId={`ward-${w.id}`} transition={SPRING} $s={38} $c={v.color} $on={r.on}>{w.id.slice(-2)}</Tile>
+              <span><b>{place(w)}</b><span className="m">{w.label ? `${w.no}. ` : ''}{layer === 'disease' && React.createElement(diseaseIcon(v.word), { size: 15, 'aria-hidden': true, style: { display: 'inline-block', verticalAlign: '-3px', marginRight: 4 } })}{meta(w)}</span></span><span className="v">{v.label}{layer === 'heat' && '°'}</span><FiChevronRight size={16} aria-hidden="true" />
+            </Row>
+          </motion.li>); })}
+      </List>
+      {!shown.length && <p role="status" style={{ color: T.grey, padding: '12px 0' }}>No ward matches “{q}”.</p>}
+    </Pad>
+  );
+}
 
-      {layer === 'disease' && <Sec><Head right={<RiskBadge level={primary.priority} />}>{primary.displayName || primary.name}</Head><Facts><div><dt>Active cases</dt><dd>{primary.activeCases || 0}</dd></div><div><dt>Trend</dt><dd>{trendKey(primary.trend)}</dd></div></Facts><Para style={{ margin: '14px 0' }}>{INSIGHT[trendKey(primary.trend)]}</Para><Button $v="lineInk" $block onClick={onCaseLog}><FiList size={16} /> Open case log</Button></Sec>}
-      {layer === 'heat' && heat && <Sec><Head right={<RiskBadge level={HEAT[heat.risk][0]}>{HEAT[heat.risk][1]}</RiskBadge>}>Surface heat, {heat.meanLst.toFixed(1)}°C</Head><Para>{getHeatRiskReason(heat.risk)}</Para></Sec>}
-      {layer === 'stagnation' && stag && <Sec><Head right={<RiskBadge level={STAG[stag.level][0]}>{STAG[stag.level][1]}</RiskBadge>}>Water stagnation</Head><Para>{getStagnationReason(stag.level)}</Para><Facts style={{ margin: '14px 0' }}><div><dt>Mean slope</dt><dd>{stag.slope}°</dd></div><div><dt>Ward area</dt><dd>{stag.totalArea.toFixed(1)} km²</dd></div></Facts><Button $v="lineInk" $block onClick={() => onScience('mndwi')}><FiInfo size={16} /> How water is measured</Button></Sec>}
-      {layer === 'ndvi' && ndvi && <Sec><Head right={<RiskBadge level={ndviBand(ndvi.mean)[0]}>{ndviBand(ndvi.mean)[1]}</RiskBadge>}>Vegetation, NDVI {ndvi.mean.toFixed(3)}</Head><Para style={{ marginBottom: 14 }}>{getNDVIReason(getNDVIStatus(ndvi.mean))}</Para><Button $v="lineInk" $block onClick={() => onScience('ndvi')}><FiInfo size={16} /> How vegetation is measured</Button></Sec>}
-      {layer === 'community' && <Sec><Head>{risk.count} {risk.count === 1 ? 'report' : 'reports'} in 7 days</Head><Facts><div><dt>Most reported</dt><dd>{risk.dominantIssue}</dd></div></Facts><Para style={{ marginTop: 12 }}>{risk.count >= 3 ? 'Reports are clustering. Inspect sanitation infrastructure here.' : 'Few reports. No field visit needed yet.'}</Para></Sec>}
-
-      <Sec>
-        <Head>What is driving it</Head>
-        <Facts>
-          <div><dt>{p.disease} cases</dt><dd>{p.cases}<small>{trendKey(p.trend)}</small></dd></div>
-          <div><dt>Hospital load</dt><dd>{d.total != null ? d.total : p.cases}<small>reported cases, all diseases</small></dd></div>
-          <div><dt>Surface heat</dt><dd>{heat ? `${heat.meanLst.toFixed(1)}°C` : 'No data'}<small>{heat ? `${HEAT[heat.risk][1]} heat risk` : ''}</small></dd></div>
-          <div><dt>Water stagnation</dt><dd>{stag ? STAG[stag.level][1] : 'No data'}<small>modelled</small></dd></div>
-          <div><dt>ASHA flags</dt><dd>{wd.ashaData ? wd.ashaData.flagged : 0}<small>households</small></dd></div>
-          <div><dt>Community reports</dt><dd>{risk.count}<small>last 7 days</small></dd></div>
-        </Facts>
-      </Sec>
-      {v && <Sec><Head>Who is most exposed</Head><Facts>
-        <div><dt>Vulnerability</dt><dd>{v.vulnerability_multiplier.toFixed(2)}×</dd></div><div><dt>Immunised</dt><dd>{v.vaccination_coverage}%</dd></div>
-        <div><dt>Elderly</dt><dd>{v.elderly_percent}%</dd></div><div><dt>Existing conditions</dt><dd>{v.comorbidity_burden}%</dd></div></Facts></Sec>}
-      <Sec style={{ borderBottom: 0, paddingBottom: 28 }}>
-        <Head>Suggested actions</Head>
-        <Acts>{actions.map((a) => <li key={a.id}>{a.name}<span>{a.hriReduction ? `−${a.hriReduction} projected` : ''}</span></li>)}</Acts>
-        <div style={{ marginTop: 14 }}>{queued ? <Button $v="lineInk" $block onClick={onPlanner}><FiCheck size={16} /> Added. Open the planner <FiArrowRight size={16} /></Button> : <Button $block onClick={onQueue}>Add to action planner <FiArrowRight size={16} /></Button>}</div>
-      </Sec>
-    </Ward>
+function WardTable({ tables, onPick }) {
+  return (
+    <TableWrap tabIndex={0} role="region" aria-label="Ward indicators" style={{ border: 0, borderRadius: 0, flex: 1, minHeight: 0, overflow: 'auto' }}>
+      <table><thead><tr>{['Ward', 'Locality', 'HRI', 'Risk level', 'Disease', 'Cases', 'Temp. (°C)', 'NDVI', 'Stagnation', 'Reports'].map((h, i) => <th key={h} scope="col" className={[2, 5, 6, 7, 9].includes(i) ? 'num' : ''}>{h}</th>)}</tr></thead>
+        <tbody>{WARDS.map((w) => { const p = profileOf(w.id); const k = w.id.toLowerCase(); const h = tables.heat[k]; const n = tables.ndvi[k]; const s = tables.stag[k]; return <tr key={w.id}><th scope="row" style={{ whiteSpace: 'nowrap' }}><Cell type="button" onClick={() => onPick(w.id)}>{w.no}</Cell></th><td>{w.label || 'Not named'}</td><td className="num">{w.hri}</td><td><RiskBadge level={w.level} /></td><td>{p.disease}</td><td className="num">{p.cases}</td><td className="num">{h ? h.meanLst.toFixed(1) : 'No data'}</td><td className="num">{n ? n.mean.toFixed(2) : 'No data'}</td><td>{s ? STAG[s.level][1] : 'No data'}</td><td className="num">{(tables.reports[w.id] || {}).count || 0}</td></tr>; })}</tbody></table>
+    </TableWrap>
   );
 }
 
 /* ---------- dialogs ---------- */
-const Table = styled.table`width: 100%; border-collapse: collapse; font-size: 13px; th, td { text-align: left; padding: 7px 0; border-bottom: 1px solid ${C.line}; } th { color: ${C.grey}; font-weight: 600; }`;
+const Table = styled.table`width: 100%; border-collapse: collapse; font-size: 13px; th, td { text-align: left; padding: 7px 0; border-bottom: 1px solid ${T.line}; } th { color: ${T.grey}; font-weight: 600; }`;
 function CaseLog({ id, disease, onClose }) {
   const s = id ? formatDiseaseSignalFromData(id, disease[id] || {}) : null;
   return (
@@ -198,7 +219,7 @@ function CaseLog({ id, disease, onClose }) {
         {s.profile && s.profile.map((x) => (
           <section key={x.name} style={{ marginTop: 22 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><h3 style={{ fontSize: 17 }}>{x.name}</h3><b>{x.activeCases ? `${x.activeCases} active` : 'None'}</b></div>
-            {x.activeCases > 0 && <><p style={{ fontSize: 13, color: C.grey, margin: '2px 0 8px' }}>{x.trend}, {String(x.type).toLowerCase()}</p>
+            {x.activeCases > 0 && <><p style={{ fontSize: 13, color: T.grey, margin: '2px 0 8px' }}>{x.trend}, {String(x.type).toLowerCase()}</p>
               <div style={{ maxHeight: 180, overflowY: 'auto' }} tabIndex={0} role="region" aria-label={`${x.name} timeline`}><Table><thead><tr><th>Date</th><th>Cases</th><th>Status</th></tr></thead><tbody>{(x.timeline || []).map((r, i) => <tr key={i}><td>{r.date}</td><td><b>{r.cases}</b></td><td>{r.status}</td></tr>)}</tbody></Table></div></>}
           </section>
         ))}
@@ -212,7 +233,7 @@ const SCIENCE = {
 };
 function Science({ topic, onClose }) {
   const s = SCIENCE[topic];
-  return <Dialog open={!!s} onClose={onClose} title={s ? s.t : ''}>{s && <div style={{ padding: 24, display: 'grid', gap: 16 }}><p>{s.p}</p><div style={{ background: C.ink, color: C.cream, padding: '20px 18px' }}><div style={{ fontWeight: 800, fontSize: 17 }}>{s.f}</div><div style={{ color: C.greyInk, fontSize: 13, marginTop: 6 }}>{s.b}</div></div><p>{s.n}</p><Button $v="ink" onClick={onClose}>Close</Button></div>}</Dialog>;
+  return <Dialog open={!!s} onClose={onClose} title={s ? s.t : ''}>{s && <div style={{ padding: 24, display: 'grid', gap: 16 }}><p>{s.p}</p><div style={{ background: T.fill, padding: '14px 16px', borderRadius: 14 }}><div style={{ fontWeight: 600, fontSize: 17 }}>{s.f}</div><div style={{ color: T.grey, fontSize: 13, marginTop: 6 }}>{s.b}</div></div><p>{s.n}</p></div>}</Dialog>;
 }
 const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; padding: 20px 24px 28px; max-height: 68vh; overflow-y: auto;`;
 function Reports({ open, onClose, reports, onClear }) {
@@ -227,14 +248,14 @@ function Reports({ open, onClose, reports, onClear }) {
       </div>
       <Grid>
         {shown.map((r) => (
-          <article key={r.id} style={{ border: `1px solid ${C.line}`, background: '#fff' }}>
+          <article key={r.id} style={{ border: `1px solid ${T.line}`, background: T.surface, borderRadius: 14, overflow: 'hidden' }}>
             {r.photo_path && <img src={r.photo_path} alt={`Submitted with report: ${r.issue_type}`} loading="lazy" style={{ width: '100%', height: 170, objectFit: 'cover', display: 'block' }} onError={(e) => { e.target.style.display = 'none'; }} />}
             <div style={{ padding: 14 }}><h3 style={{ fontSize: 16 }}>{r.issue_type || r.classification || 'Report'}</h3>
-              <p style={{ fontSize: 13, color: C.grey, marginTop: 6 }}>{wardNo(r.sector)}, via {r.source === 'telegram' ? 'Telegram bot' : 'community portal'}<br />{new Date(r.timestamp).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+              <p style={{ fontSize: 13, color: T.grey, marginTop: 6 }}>{wardNo(r.sector)}, via {r.source === 'telegram' ? 'Telegram bot' : 'community portal'}<br />{new Date(r.timestamp).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
               {r.note && !/mock|automated/i.test(r.note) && <p style={{ fontSize: 13, marginTop: 8 }}>{r.note}</p>}</div>
           </article>
         ))}
-        {!shown.length && <p style={{ color: C.grey, padding: '28px 0' }}>No submitted reports yet. Send one from the community portal or the Telegram bot.</p>}
+        {!shown.length && <p style={{ color: T.grey, padding: '28px 0' }}>No submitted reports yet. Send one from the community portal or the Telegram bot.</p>}
       </Grid>
     </Dialog>
   );
@@ -242,156 +263,136 @@ function Reports({ open, onClose, reports, onClear }) {
 
 /* ---------- page ---------- */
 const DigitalTwin = () => {
+  const tables = useWardData();
   const [geo, setGeo] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [tables, setTables] = useState({ disease: {}, heat: {}, stag: {}, ndvi: {} });
   const [community, setCommunity] = useState([]);
   const [telegram, setTelegram] = useState([]);
-  const [riskTable, setRiskTable] = useState({});
-  const [layer, setLayer] = useState('hri');
+  const [chosen, setLayer] = useState('hri'); const [preview, setPreview] = useState(null); const layer = preview || chosen; // layer is what the map shows now
+  const [view, setView] = useState('map');
   const [showWards, setShowWards] = useState(true);
   const [showCity, setShowCity] = useState(true);
   const [ward, setWard] = useState(null);
-  const [queued, setQueued] = useState(() => plannerQueue.getUnconsumed().map((i) => i.sector));
+  const [queued, setQueued] = useState(() => plannerQueue.items.map((i) => i.sector));
   const [caseLog, setCaseLog] = useState(null);
   const [science, setScience] = useState(null);
   const [reportsOpen, setReportsOpen] = useState(false);
-  const [brief, setBrief] = useState(false);
+  const [map, setMap] = useState(null); const [menu, setMenu] = useState(false); const [snap, setSnap] = useState('half');
+  const theme = useAppearance();
+  const small = useMedia('(max-width: 1024px)'); const page = useRef(null); const [height, setHeight] = useState(800);
+  const [bright, setBright] = useState(null); // wards named in the current Ask CUE answer
   const field = useRef(null); const wardRef = useRef(null); const side = useRef(null);
-  const nav = useNavigate(); const loc = useLocation(); const reduced = useReduced();
+  const nav = useNavigate(); const loc = useLocation();
   wardRef.current = ward;
 
   useEffect(() => {
-    let live = true;
-    loadGeo().then((g) => live && setGeo(g)).catch(() => live && setFailed(true));
-    CommunitySanitationManager.initializeData();
-    CommunityIntelligenceManager.refresh(); // the planner caches this table before the seed exists
-    setCommunity(CommunitySanitationManager.getAllReports());
-    setRiskTable(CommunityIntelligenceManager.getRiskTable());
-    const readDisease = () => setTables((t) => ({ ...t, disease: DiseaseDataManager.getWardAggregates() }));
-    readDisease();
-    EnvironmentalDataManager.initialize().then(() => live && setTables((t) => ({ ...t, heat: EnvironmentalDataManager.getAllHeatData() || {}, stag: EnvironmentalDataManager.getAllStagnationData() || {}, ndvi: EnvironmentalDataManager.getAllNDVIData() || {} })));
-    const readBot = () => TelegramReportsManager.fetchAndSync().then((all) => live && setTelegram((all || []).filter((r) => r.type === 'sanitation' && r.latitude && r.longitude)));
-    readBot();
-    const poll = setInterval(readBot, 30000);
-    window.addEventListener('urbanome-data-update', readDisease);
-    return () => { live = false; clearInterval(poll); window.removeEventListener('urbanome-data-update', readDisease); };
+    let on = true;
+    loadGeo().then((g) => on && setGeo(g)).catch(() => on && setFailed(true));
+    CommunitySanitationManager.initializeData(); setCommunity(CommunitySanitationManager.getAllReports());
+    const readBot = () => TelegramReportsManager.fetchAndSync().then((all) => on && setTelegram((all || []).filter((r) => r.type === 'sanitation' && r.latitude && r.longitude)));
+    readBot(); const poll = setInterval(readBot, 30000);
+    return () => { on = false; clearInterval(poll); };
   }, []);
+
+  useLayoutEffect(() => { const el = page.current; const f = () => setHeight(el.clientHeight); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
+  const tools = useRef(null);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const away = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !tools.current.contains(e.target)) setMenu(false); };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', away); return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', away); };
+  }, [menu]);
 
   const values = useMemo(() => {
-    if (layer === 'hri' || !layer) {
-      const v = hriValues();
-      if (!layer) Object.keys(v).forEach((k) => { v[k] = { ...v[k], color: '#3A332D', label: k.slice(-2), word: '', level: 'LOW' }; });
-      return v;
-    }
-    const mk = (lvl, word, label) => ({ color: RISK[lvl].color, level: lvl, word, label });
+    if (layer === 'hri') return hriValues();
+    const mk = (lvl, word, label) => ({ color: RISK[lvl].color, level: lvl, word, label }); const none = { color: '#E9EDF1', level: 'LOW', word: 'No data', label: '' };
     return Object.fromEntries(WARDS.map(({ id }) => {
       const k = id.toLowerCase();
-      if (layer === 'disease') { const p = formatDiseaseSignalFromData(id, tables.disease[id] || {}).primary; return [id, mk(p.priority || 'LOW', p.displayName || p.name, p.activeCases || 0)]; }
-      if (layer === 'heat') { const h = tables.heat[k]; return [id, h ? mk(HEAT[h.risk][0], HEAT[h.risk][1], `${h.meanLst.toFixed(1)}°`) : mk('LOW', '', '')]; }
-      if (layer === 'stagnation') { const s = tables.stag[k]; return [id, s ? mk(STAG[s.level][0], STAG[s.level][1], STAG[s.level][1][0]) : mk('LOW', '', '')]; }
-      if (layer === 'ndvi') { const n = tables.ndvi[k]; if (!n) return [id, mk('LOW', '', '')]; const b = ndviBand(n.mean); return [id, mk(b[0], b[1], n.mean.toFixed(2))]; }
-      const r = riskTable[id] || { count: 0, level: 'LOW' }; return [id, mk(STAG[r.level][0], r.count === 1 ? 'report' : 'reports', r.count)];
+      if (layer === 'disease') { const p = formatDiseaseSignalFromData(id, tables.disease[id] || {}).primary; return [id, mk(p.priority || 'LOW', `active cases, ${p.displayName || p.name}`, p.activeCases || 0)]; }
+      if (layer === 'heat') { const h = tables.heat[k]; return [id, h ? mk(HEAT[h.risk][0], `°C, ${HEAT[h.risk][1].toLowerCase()} heat risk`, h.meanLst.toFixed(1)) : none]; }
+      if (layer === 'stagnation') { const s = tables.stag[k]; return [id, s ? mk(STAG[s.level][0], 'stagnation risk', STAG[s.level][1]) : none]; }
+      if (layer === 'ndvi') { const n = tables.ndvi[k]; if (!n) return [id, none]; const b = ndviBand(n.mean); return [id, mk(b[0], `NDVI, ${b[1].toLowerCase()} cover`, n.mean.toFixed(2))]; }
+      const r = tables.reports[id] || { count: 0, level: 'LOW' }; return [id, mk(STAG[r.level][0], r.count === 1 ? 'report in 7 days' : 'reports in 7 days', r.count)];
     }));
-  }, [layer, tables, riskTable]);
+  }, [layer, tables]);
+  const tip = (id) => { const v = values[id]; return v ? `${wardName(id)}: ${layer === 'hri' ? `HRI ${v.label}, ${v.word.toLowerCase()} risk` : `${v.label} ${v.word}`.trim()}` : ''; };
 
   const select = useCallback((id) => {
-    setWard(id);
+    setWard(id); setPreview(null);
     if (!id) { window.dispatchEvent(new CustomEvent('aheadly-ward-deselected')); return; }
     window.dispatchEvent(new CustomEvent('aheadly-ward-selected', { detail: { wardId: id } }));
-    sound.play('tick');
-    const f = field.current;
-    if (f) f.converge(id, signalSources(id, f), () => sound.play('arrive'));
-    if (side.current) { side.current.scrollTop = 0; if (window.innerWidth <= 1024) setTimeout(() => side.current && side.current.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 900); }
-  }, [reduced]);
-  const onMapPick = useCallback((id) => { if (id) select(id); else if (wardRef.current) select(null); }, [select]);
-  const onLand = useCallback(() => { const id = wardRef.current; if (!id) return; if (field.current) field.current.land(id, wardById[id].level); sound.play('land'); }, []);
+    if (side.current) side.current.scrollTop = 0; setSnap((x) => (x === 'peek' ? 'half' : x));
+  }, []);
+  const onMapPick = useCallback((id) => { setBright(null); if (id) select(id); else if (wardRef.current) select(null); }, [select]);
   useEffect(() => { if (ward && side.current) { const h = side.current.querySelector('[data-ward-title]'); if (h) h.focus({ preventScroll: true }); } }, [ward]);
 
-  const closeBrief = useCallback(() => { setBrief(false); try { sessionStorage.setItem('cue_brief_seen', '1'); } catch (e) { /* storage blocked */ } }, []);
-  // Requests from the command palette arrive as router state.
+  // Requests from search, the overview and other pages arrive as router state.
   const asked = loc.state && loc.state.t;
-  useEffect(() => {
-    const s = loc.state || {};
-    if (s.brief) setBrief(true);
-    if (s.layer) { setLayer(s.layer); setWard(null); }
-    if (s.ward) { closeBrief(); const t = setTimeout(() => select(s.ward), 350); return () => clearTimeout(t); }
-    return undefined;
-  }, [asked]);
-  useEffect(() => {
-    let seen = false; try { seen = sessionStorage.getItem('cue_brief_seen') === '1'; } catch (e) { /* storage blocked */ }
-    if (seen || (loc.state && (loc.state.ward || loc.state.layer))) return undefined;
-    const t = setTimeout(() => setBrief(true), 1500); return () => clearTimeout(t);
-  }, []);
+  useEffect(() => { const f = (e) => { const d = e.detail; setBright(d ? d.wards : null); if (d && d.wards.length > 1) { setWard(null); window.dispatchEvent(new CustomEvent('aheadly-ward-deselected')); setView('map'); if (d.layer) setLayer(d.layer); } }; window.addEventListener('cue-ask-focus', f); return () => window.removeEventListener('cue-ask-focus', f); }, []);
+  useEffect(() => { if (field.current) field.current.setFocus(bright && bright.length < WARDS.length ? bright : null); }, [bright, geo, map]);
+  useEffect(() => { const s = loc.state || {}; if (s.layer) { setLayer(s.layer); setWard(null); setView('map'); } if (s.focus) setBright(s.focus); if (s.ward) { setBright(null); select(s.ward); } }, [asked]);
 
-  const queue = (id) => { const p = profileOf(id); if (p) { plannerQueue.add(p); setQueued((q) => [...q, id]); sound.play('tick'); } };
-  const planFive = () => { WARDS.slice(0, 5).forEach((w) => plannerQueue.add(profileOf(w.id))); closeBrief(); nav('/intervention-planner'); };
-
-  const all = useMemo(() => [...community, ...telegram], [community, telegram]);
-  const info = LAYERS[layer];
-  const elevated = WARDS.filter((w) => w.hri >= 65).length;
+  const queue = (id) => { const p = profileOf(id); if (p) { plannerQueue.add(p); setQueued((q) => [...q, id]); } };
+  const all = useMemo(() => [...community, ...telegram], [community, telegram]); const info = LAYERS[layer];
+  const legend = (cls) => <Key className={cls}><b>{info.name}</b><small>{info.src}</small><ul>{info.legend.map(([l, t]) => <li key={t}><i style={{ background: RISK[l].color }} />{t}</li>)}{(layer === 'hri' || layer === 'disease') && <li><span className="h" aria-hidden="true">H</span>Hospital, when zoomed in</li>}</ul></Key>;
+  const table = view === 'table'; const panel = !table || !!ward; const right = !small && panel ? SIDE + GAP : GAP;
+  const sheet = snap === 'peek' ? 150 : Math.round(height * 0.44);
+  const insets = small ? { left: 14, top: 130, right: 14, bottom: Math.min(sheet, height * 0.44) + 24 } : { left: NAV_W + GAP + 8, top: 74, right: right + 58, bottom: 34 };
+  const point = (id) => field.current && field.current.setHover(id);
+  const body = ward
+    ? <WardPanel key={ward} id={ward} layer={chosen} tables={tables} onLayer={(k) => { setLayer(k); setPreview(null); setView('map'); setSnap('half'); }} onPreview={small || table ? null : setPreview} onBack={() => select(null)} onCaseLog={() => setCaseLog(ward)} onScience={setScience} queued={queued.includes(ward)} onQueue={() => queue(ward)} onPlanner={() => nav('/intervention-planner', { state: { ward, t: Date.now() } })} />
+    : <WardList layer={layer} values={values} onPick={select} onPoint={point}>{small && legend('side')}{layer === 'community' && <Button $v="line" style={{ marginTop: 12 }} onClick={() => setReportsOpen(true)}>View submitted reports ({all.filter((r) => !r.isMock).length})</Button>}</WardList>;
+  const label = ward ? 'Ward details' : 'All wards';
 
   return (
-    <Page>
-      <Header>
-        <div>
-          <h1>Solapur, ward by ward</h1>
-          <div className="sub"><span>{elevated} of {WARDS.length} wards are at high or severe risk</span><IllustrativeTag>Illustrative data</IllustrativeTag></div>
-        </div>
-        <div className="act">
-          <Button $v="line" onClick={() => nav('/FutureOverview')}><FiPlayCircle size={17} /> Outbreak replay</Button>
-          <Button onClick={() => setBrief(true)}><FiSunrise size={17} /> Morning brief</Button>
-        </div>
-      </Header>
+    <MotionConfig reducedMotion="user">
+      <Page ref={page}>
+        <h1 className="sr-only">Ward risk map</h1>
+        <div className="sr-only" role="status">{ward ? `${wardById[ward].no} selected. Health Risk Index ${wardById[ward].hri} out of 100, ${RISK[wardById[ward].level].word}.` : ''}</div>
 
-      <Stage aria-label="Ward map and details">
-        <MapBox>
-          <MapContainer center={CENTER} zoom={12} zoomSnap={0.25} zoomDelta={0.5} minZoom={10} style={{ height: '100%', width: '100%' }} attributionControl>
-            <TileLayer className="cue-tiles" url={DARK_TILES(CARTO_KEY)} attribution={TILE_CREDIT} />
-            {layer === 'ndvi' && <ImageOverlay url="/SOLAPURNDVI.png" bounds={NDVI_BOUNDS} opacity={0.85} />}
-            <FitCity geo={geo} />
-            <LeafletWardField geo={geo} values={values} markers={layer === 'hri' || layer === 'disease' ? HOSPITALS : NONE} selected={ward} onSelect={onMapPick} showWards={showWards} showBoundary={showCity} fillAlpha={layer === 'ndvi' ? 0.4 : 0.84} ambient={layer === 'hri'} fieldRef={field} />
+        <MapBox $right={small ? 0 : right - 6} $bottom={small ? (table ? 0 : sheet) : 4} inert={table ? '' : undefined}>
+          <MapContainer ref={setMap} center={CENTER} zoom={12} zoomSnap={0.25} zoomDelta={0.5} minZoom={10} zoomControl={false} style={{ height: '100%', width: '100%' }} attributionControl>
+            <TileLayer key={theme} url={MAP_TILES(CARTO_KEY, theme === 'dark' ? 'dark_all' : 'light_all')} attribution={TILE_CREDIT} />
+            {layer === 'ndvi' && <ImageOverlay url="/SOLAPURNDVI.png" bounds={NDVI_BOUNDS} opacity={0.85} className="cue-fade" />}
+            <LeafletWardField live theme={theme} font="-apple-system, BlinkMacSystemFont, Inter, sans-serif" geo={geo} values={values} tip={tip} markers={layer === 'hri' || layer === 'disease' ? HOSPITALS : NONE} selected={ward} onSelect={onMapPick} showWards={showWards} showBoundary={showCity} fillAlpha={layer === 'ndvi' ? 0.45 : 0.82} fieldRef={field} />
+            <MapCamera geo={geo} selected={ward} insets={insets} />
             {layer === 'community' && geo && <ReportPins all={all} field={field} />}
           </MapContainer>
-          {!geo && !failed && <div style={{ position: 'absolute', inset: 0, zIndex: 900, display: 'grid', placeItems: 'center', background: C.ink }} role="status"><div style={{ width: 260 }}><Skeleton $ink $h={12} /><div style={{ height: 8 }} /><Skeleton $ink $h={12} $w="70%" /><p style={{ marginTop: 12, fontSize: 14, color: C.greyInk }}>Drawing 16 wards</p></div></div>}
-          {failed && <div style={{ position: 'absolute', inset: 0, zIndex: 900, display: 'grid', placeItems: 'center', background: C.ink, padding: 24, textAlign: 'center' }} role="alert"><div><p style={{ marginBottom: 14 }}>The ward boundaries did not load.</p><Button onClick={() => { setFailed(false); loadGeo().then(setGeo).catch(() => setFailed(true)); }}>Try again</Button></div></div>}
-          {layer === 'community' && <Button style={{ position: 'absolute', top: 16, right: 16, zIndex: 800 }} onClick={() => setReportsOpen(true)}><FiUsers size={16} /> Submitted reports ({all.filter((r) => !r.isMock).length})</Button>}
-          {layer === 'hri' && <Key aria-hidden="true"><span><i style={{ background: C.cream }} /> Satellite signal</span><span><i style={{ background: '#FF8F80', clipPath: 'polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%)' }} /> Hospital signal</span><span><i style={{ background: C.field, borderRadius: '50%' }} /> Field signal</span><span style={{ color: C.greyInk }}>Signals simulated</span></Key>}
         </MapBox>
+        {!geo && !failed && <Cover role="status"><div style={{ width: 240 }}><Skeleton $h={6} style={{ borderRadius: 3 }} /><p style={{ marginTop: 14, color: T.grey }}>Loading ward boundaries</p></div></Cover>}
+        {failed && <Cover role="alert"><div><p style={{ marginBottom: 14 }}>The ward boundaries could not be loaded.</p><Button onClick={() => { setFailed(false); loadGeo().then(setGeo).catch(() => setFailed(true)); }}>Try again</Button></div></Cover>}
 
-        <Side ref={side} aria-label={ward ? 'Ward details' : 'Map layers'}>
-          <div className="sr-only" role="status">{ward ? `${wardById[ward].no} selected. Health risk ${wardById[ward].hri} out of 100, ${RISK[wardById[ward].level].word}.` : ''}</div>
-          {ward ? (
-            <WardPanel id={ward} layer={layer} tables={tables} onBack={() => select(null)} onLand={onLand} onCaseLog={() => setCaseLog(ward)} onScience={setScience} queued={queued.includes(ward)} onQueue={() => queue(ward)} onPlanner={() => nav('/intervention-planner')} />
-          ) : (
-            <>
-              <Sec>
-                <Head>Find a ward</Head>
-                <Select aria-label="Choose a ward" value="" onChange={(e) => e.target.value && select(e.target.value)}><option value="">Choose from 16 wards</option>{[...WARDS].sort((a, b) => a.id.localeCompare(b.id)).map((w) => <option key={w.id} value={w.id}>{w.no}{w.label && `, ${w.label}`}: {w.hri}, {RISK[w.level].word}</option>)}</Select>
-              </Sec>
-              <Sec>
-                <Head>Map layers</Head>
-                <div style={{ margin: '0 -12px' }}>{Object.entries(LAYERS).map(([k, l]) => <LayerBtn key={k} aria-pressed={layer === k} onClick={() => { setLayer(layer === k ? null : k); sound.play('tick'); }}><l.icon size={17} aria-hidden="true" />{l.name}<i aria-hidden="true" /></LayerBtn>)}</div>
-                {info && <div style={{ marginTop: 16 }}><Para>{info.note}</Para><p style={{ fontSize: 12, color: C.greyInk, marginTop: 6 }}>Source: {info.src}</p><Legend>{info.legend.map(([l, t]) => <li key={t}><i style={{ background: l === 'CRITICAL' ? `repeating-linear-gradient(135deg, ${RISK[l].color} 0 3px, ${C.ink} 3px 4.5px)` : RISK[l].color }} />{t}</li>)}</Legend></div>}
-              </Sec>
-              <Sec>
-                <Head right={<IllustrativeTag ink />}>Highest risk</Head>
-                {WARDS.slice(0, 5).map((w) => <TopRow key={w.id} onClick={() => select(w.id)}><span className="hv">{w.hri}</span><span className="nm">{w.no}{w.label && `, ${w.label}`}</span><RiskBadge level={w.level} /></TopRow>)}
-              </Sec>
-              <Sec style={{ borderBottom: 0 }}>
-                <Head>Outlines</Head>
-                <div style={{ margin: '0 -12px' }}><LayerBtn aria-pressed={showWards} onClick={() => setShowWards(!showWards)}>Wards<i aria-hidden="true" /></LayerBtn><LayerBtn aria-pressed={showCity} onClick={() => setShowCity(!showCity)}>City limit<i aria-hidden="true" /></LayerBtn></div>
-              </Sec>
-            </>
-          )}
-        </Side>
-      </Stage>
+        <Bar $right={right}>
+          {!table && <Segmented label="Indicator shown on the map" value={layer} onChange={(k) => { setLayer(k); setPreview(null); }} items={Object.entries(LAYERS).map(([k, l]) => { const I = LAYER_ICON[k]; return [k, <><I className="ic" size={17} aria-hidden="true" />{l.short}</>]; })} />}
+          <Segmented label="View" value={view} onChange={setView} style={{ flex: 'none' }} items={[['map', <FiMap size={16} aria-hidden="true" />, 'Map view'], ['table', <FiTable size={16} aria-hidden="true" />, 'Table view']]} />
+        </Bar>
 
-      <CaseLog id={caseLog} disease={tables.disease} onClose={() => setCaseLog(null)} />
-      <Science topic={science} onClose={() => setScience(null)} />
-      <Reports open={reportsOpen} onClose={() => setReportsOpen(false)} reports={all} onClear={() => setTelegram([])} />
-      <MorningBrief open={brief} onClose={closeBrief} onPick={(id) => { closeBrief(); setLayer('hri'); setTimeout(() => select(id), 200); }} onPlan={planFive} />
-    </Page>
+        {!table && (
+          <Tools ref={tools} $right={right}>
+            <div style={{ position: 'relative' }}>
+              {menu && <Menu id="map-areas" role="group" aria-label="Areas shown" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={SPRING}><label><input type="checkbox" checked={showWards} onChange={() => setShowWards(!showWards)} />Ward areas</label><label><input type="checkbox" checked={showCity} onChange={() => setShowCity(!showCity)} />Municipal boundary</label></Menu>}
+              <Stack>
+                <button type="button" aria-label="Choose areas shown" title="Areas shown" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <FiX size={18} /> : <FiLayers size={18} />}</button>
+                <button type="button" aria-label={ward ? 'Centre the map on this ward' : 'Centre the map on the city'} title="Centre map" onClick={() => map && map.fire('cue:recentre')}><FiCrosshair size={18} /></button>
+                <button type="button" aria-label={theme === 'dark' ? 'Use light appearance' : 'Use dark appearance'} title="Appearance" onClick={toggleAppearance}>{theme === 'dark' ? <FiSun size={18} /> : <FiMoon size={18} />}</button>
+              </Stack>
+            </div>
+            {!small && <Stack><button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => map && map.zoomIn()}><FiPlus size={19} /></button><button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => map && map.zoomOut()}><FiMinus size={19} /></button></Stack>}
+          </Tools>
+        )}
+        {!table && !small && legend('map')}
+
+        {table && <Sheet $right={right} initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING} aria-label="Ward table"><header><h2>All indicators by ward</h2><p>HRI runs from 0 to 100. Cases cover the current week and reports the last 7 days. Select a ward for details.</p></header><WardTable tables={tables} onPick={select} /></Sheet>}
+
+        <LayoutGroup>
+          {panel && (small ? <BottomSheet height={height} snap={table ? 'full' : snap} onSnap={setSnap} scrollRef={side} label={label}>{body}</BottomSheet>
+            : <Side ref={side} layoutScroll aria-label={label} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={SPRING}>{body}</Side>)}
+        </LayoutGroup>
+
+        <CaseLog id={caseLog} disease={tables.disease} onClose={() => setCaseLog(null)} />
+        <Science topic={science} onClose={() => setScience(null)} />
+        <Reports open={reportsOpen} onClose={() => setReportsOpen(false)} reports={all} onClear={() => setTelegram([])} />
+      </Page>
+    </MotionConfig>
   );
 };
 export default DigitalTwin;

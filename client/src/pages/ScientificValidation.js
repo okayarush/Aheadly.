@@ -1,49 +1,33 @@
 import React from 'react';
 import styled from 'styled-components';
-import { FiExternalLink } from 'react-icons/fi';
-import { C } from '../cue/tokens';
-import { Lead, PageHead, Rise, Section, Split } from '../cue/Page';
+import { FiArrowUpRight } from 'react-icons/fi';
+import { TbBuildingHospital, TbRipple, TbSunHigh, TbUsers } from 'react-icons/tb';
+import { T } from '../cue/theme';
+import { Mosquito } from '../cue/glass/icons';
+import { Lead, PageHead, Panel, Rows, Section, Split } from '../cue/Page';
 
 const EVIDENCE = [
-  { t: 'Weather leads dengue by 1 to 16 weeks', f: 'Temperature and rainfall change before dengue cases do.', m: 'Warm, wet weather speeds up Aedes larvae and helps adult mosquitoes live longer.', u: 'https://www.diva-portal.org/smash/get/diva2:615782/FULLTEXT02.pdf', s: 'DIVA Portal: Climate and dengue fever' },
-  { t: 'City conditions decide where mosquitoes settle', f: 'Standing water, vegetation and heat shape where Aedes mosquitoes establish.', m: 'A place has to suit the mosquito first. The disease follows.', u: 'https://www.emro.who.int/emhj-volume-31-2025/volume-31-issue-3/factors-influencing-establishment-of-dengue-fever-vectors-in-urban-areas.html', s: 'WHO EMRO: Dengue vector establishment' },
-  { t: 'Unstable climate raises epidemic potential', f: 'Climate variation across place and time increases dengue epidemic potential.', m: 'Temperature swings change how well mosquitoes transmit the virus.', u: 'https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GH000186', s: 'AGU Publications: Spatial and temporal environmental factors' },
-  { t: 'Satellites can hint at mosquito numbers', f: 'Vegetation and water indices help estimate Aedes abundance.', m: 'Plant cover and surface water stand in for larval habitat.', u: 'https://elischolar.library.yale.edu/cgi/viewcontent.cgi?article=2564&context=ysphtdl', s: 'Yale EliScholar: Dengue forecasting with remote sensing' },
+  { t: 'Weather changes precede dengue by 1 to 16 weeks', f: 'Temperature and rainfall change before dengue cases do.', m: 'Warm, wet weather speeds up Aedes larvae and helps adult mosquitoes live longer.', u: 'https://www.diva-portal.org/smash/get/diva2:615782/FULLTEXT02.pdf', s: 'DIVA Portal: Climate and dengue fever' },
+  { t: 'Urban conditions determine where mosquitoes establish', f: 'Standing water, vegetation and heat shape where Aedes mosquitoes establish.', m: 'A place has to suit the mosquito first. The disease follows.', u: 'https://www.emro.who.int/emhj-volume-31-2025/volume-31-issue-3/factors-influencing-establishment-of-dengue-fever-vectors-in-urban-areas.html', s: 'WHO EMRO: Dengue vector establishment' },
+  { t: 'Climate variation raises epidemic potential', f: 'Climate variation across place and time increases dengue epidemic potential.', m: 'Temperature swings change how well mosquitoes transmit the virus.', u: 'https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GH000186', s: 'AGU Publications: Spatial and temporal environmental factors' },
+  { t: 'Satellite indices help estimate mosquito numbers', f: 'Vegetation and water indices help estimate Aedes abundance.', m: 'Plant cover and surface water stand in for larval habitat.', u: 'https://elischolar.library.yale.edu/cgi/viewcontent.cgi?article=2564&context=ysphtdl', s: 'Yale EliScholar: Dengue forecasting with remote sensing' },
   { t: 'Climate signals can forecast outbreaks early', f: 'Temperature and rain patterns can point to dengue outbreaks ahead of clinical reports.', m: 'Seasonal signals look further ahead than hospital reporting can.', u: 'https://www.diva-portal.org/smash/get/diva2:615782/FULLTEXT02.pdf', s: 'DIVA Portal: Climate-based dengue prediction' },
 ];
-const CHAIN = [['The environment shifts', 'Heat, rain, water, vegetation'], ['Breeding sites multiply', 'More places for larvae'], ['Mosquitoes multiply', 'More adult Aedes'], ['Transmission rises', 'More contact with people'], ['Hospitals see cases', 'Weeks after the first change']];
+const CHAIN = [['Environmental change', 'Heat, rainfall, standing water and vegetation shift.'], ['Breeding sites increase', 'More places suit mosquito larvae.'], ['Mosquito numbers rise', 'More adult Aedes mosquitoes.'], ['Transmission rises', 'More contact between mosquitoes and people.'], ['Hospitals report cases', 'Weeks after the first change.']];
 
-const Chain = styled.ol`list-style: none; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
-  li { position: relative; padding: 24px 18px 0 0; border-top: 8px solid ${C.ink3}; } li:nth-child(-n+4) { border-color: ${C.orange}; } li::before { content: ''; position: absolute; top: -16px; left: 0; width: 24px; height: 24px; background: ${C.orange}; border: 5px solid ${C.ink}; } li:last-child::before { background: ${C.cream}; } b { display: block; font-size: clamp(18px, 1.7vw, 24px); font-weight: 900; letter-spacing: -0.04em; line-height: 1.08; } span { display: block; margin-top: 8px; font-size: 15px; line-height: 1.4; color: ${C.greyInk}; }
-  @media (max-width: 800px) { grid-template-columns: 1fr; li { border-top: 0; border-left: 8px solid ${C.orange}; padding: 0 0 26px 24px; } li:last-child { border-left-color: transparent; padding-bottom: 0; } li::before { top: 0; left: -16px; } }`;
-const Item = styled.article`border-top: 2px solid ${C.ink}; padding: 26px 0 34px; a { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-size: 15px; font-weight: 700; color: ${C.ink}; margin-top: 8px; text-underline-offset: 4px; }`;
+const BY = ['Satellite observations', 'Water stagnation, community reports', 'Not measured', 'ASHA household surveys', 'Hospital case reports'];
+const ICONS = [TbSunHigh, TbRipple, Mosquito, TbUsers, TbBuildingHospital];
+/* Five stages on one line. The line is dashed where CUE has no input. */
+const Chain = styled.ol`list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; li { position: relative; font-size: 14px; line-height: 1.45; } li:not(:last-child)::after { content: ''; position: absolute; left: 68px; right: -10px; top: 28px; border-top: 2px solid ${T.action}; opacity: .5; } li.gap::after, li:has(+ .gap)::after { border-top-style: dashed; } .i { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: ${T.btn}; color: #fff; margin-bottom: 14px; } .gap .i { background: transparent; color: ${T.grey}; border: 2px dashed ${T.grey}; } b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; } p { color: ${T.grey}; margin-top: 3px; } .by { font-size: 13px; font-weight: 500; margin-top: 8px; }
+  @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); gap: 20px; li { padding-left: 76px; min-height: 60px; } .i { position: absolute; left: 0; top: 0; } li:not(:last-child)::after { left: 28px; right: auto; top: 64px; bottom: -16px; border-top: 0; border-left: 2px solid ${T.action}; } li.gap::after, li:has(+ .gap)::after { border-left-style: dashed !important; } }`;
+const Study = styled.a`display: flex; flex-direction: column; padding: 20px; border-radius: 20px; background: ${T.surface}; box-shadow: var(--t-lift); text-decoration: none; transition: transform 280ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; &:hover { transform: translateY(-3px); box-shadow: var(--t-lift-up); } b { font-size: 17px; font-weight: 650; letter-spacing: -.012em; line-height: 1.3; } p { font-size: 14px; line-height: 1.5; color: ${T.grey}; margin: 8px 0 18px; } .s { margin-top: auto; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; font-size: 13px; font-weight: 500; line-height: 1.4; color: ${T.action}; svg { flex: none; margin-top: 1px; transition: transform 220ms; } } &:hover .s svg { transform: translate(2px, -2px); }`;
 
 const ScientificValidation = () => (
   <>
-    <PageHead>
-      <h1>The weather moves first</h1>
-      <p>Published studies find that heat, rain and standing water change before dengue cases rise. CUE is built on that gap.</p>
-    </PageHead>
-    <Section $ink>
-      <h2>How an outbreak builds</h2>
-      <Lead $ink>CUE watches the orange steps. Hospital reports only show the last one.</Lead>
-      <Chain>{CHAIN.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</Chain>
-    </Section>
-    <Section>
-      <h2 style={{ marginBottom: 36 }}>What the studies say</h2>
-      {EVIDENCE.map((e) => (
-        <Rise key={e.t}><Item><Split>
-          <h3 style={{ fontSize: 'clamp(22px, 2.5vw, 34px)', fontWeight: 900, letterSpacing: '-0.045em', lineHeight: 1.04 }}>{e.t}</h3>
-          <div><p>{e.f}</p><p style={{ color: C.grey }}>{e.m}</p><a href={e.u} target="_blank" rel="noopener noreferrer">{e.s} <FiExternalLink aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a></div>
-        </Split></Item></Rise>
-      ))}
-    </Section>
-    <Section>
-      <Split>
-        <h2>What we have not proven</h2>
-        <div><p>These studies cover other places and other methods. CUE has not measured its own lead time or accuracy in Solapur.</p><p>That needs past case records for each ward and a season of field testing.</p></div>
-      </Split>
-    </Section>
+    <PageHead><h1>Research basis</h1><p>Published studies on environmental conditions and dengue that informed the design of the Health Risk Index.</p></PageHead>
+    <Section><Panel><header><h2>How an outbreak develops</h2><span style={{ fontSize: 14, color: T.grey }}>The dashed stage is not measured by CUE.</span></header><div className="in" style={{ paddingTop: 20 }}><Chain>{CHAIN.map(([a, b], i) => { const I = ICONS[i]; return <li key={a} className={i === 2 ? 'gap' : ''}><span className="i"><I size={29} aria-hidden="true" /></span><b>{a}</b><p>{b}</p><div className="by">{i === 2 ? 'Not measured by CUE' : `CUE input: ${BY[i].toLowerCase().replace('asha', 'ASHA')}`}</div></li>; })}</Chain></div></Panel></Section>
+    <Section><h2>Studies</h2><Lead style={{ marginBottom: 14 }}>Findings are summarised by the project team. Each card opens the source in a new tab.</Lead><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12 }}>{EVIDENCE.map((e) => <Study key={e.t} href={e.u} target="_blank" rel="noopener noreferrer"><b>{e.t}</b><p>{e.f} {e.m}</p><span className="s"><span>{e.s}<span className="sr-only"> (opens in a new tab)</span></span><FiArrowUpRight size={17} aria-hidden="true" /></span></Study>)}</div></Section>
+    <Section><Split><h2>Limitations</h2><Rows><li><p style={{ color: 'inherit' }}>These studies cover other places and methods. CUE has not measured its own lead time or accuracy in Solapur.</p></li><li><p style={{ color: 'inherit' }}>That requires past case records for each ward and at least one season of field testing.</p></li></Rows></Split></Section>
   </>
 );
 

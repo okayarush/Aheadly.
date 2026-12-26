@@ -1,25 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { FiArrowLeft, FiArrowRight, FiArrowUpRight } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 import CommunityLayout from '../components/layout/CommunityLayout';
 import { wardData } from '../data/unifiedHealthData';
-import { C } from '../cue/tokens';
-import Logo from '../cue/Logo';
+import { RISK } from '../cue/tokens';
+import { TbAlertTriangle, TbId, TbMap2, TbMessageReport, TbPhoneCall, TbStethoscope, TbVaccine } from 'react-icons/tb';
+import { T } from '../cue/theme';
+import PortalBar from '../cue/PortalBar';
+import WardShape from '../cue/WardShape';
+import { RiskScale } from '../cue/glass';
+import { Tile, Tiles } from '../cue/Welcome';
 import { Choice, Choices, Field, Input, Select } from '../cue/Form';
-import { Button, IllustrativeTag, NumberTicker, RiskBadge } from '../cue/ui';
-import { wardById, wardNo } from '../cue/map/wardModel';
+import { PageHead, Panel, Section } from '../cue/Page';
+import { Button, IllustrativeTag, RiskBadge } from '../cue/ui';
+import { wardById, wardName, wardNo } from '../cue/map/wardModel';
 
-const Full = styled.div`min-height: 100%; background: ${C.cream}; padding: 0 28px 40px; display: flex; flex-direction: column; .bar { height: 72px; display: flex; align-items: center; justify-content: space-between; a:last-child { color: ${C.ink}; font-size: 14px; font-weight: 700; padding: 12px 0; text-underline-offset: 4px; } } .steps { height: 6px; background: ${C.line}; } .steps i { display: block; height: 100%; background: ${C.orange}; transform-origin: left; transition: transform 520ms cubic-bezier(.16,1,.3,1); }
-  form { flex: 1; max-width: 640px; width: 100%; padding-top: 9vh; } h1 { font-size: clamp(42px, 8vw, 104px); font-weight: 900; letter-spacing: -0.065em; line-height: .9; margin: 0 0 32px; } .note { font-size: 15px; line-height: 1.5; color: ${C.grey}; margin-top: 12px; } .go { display: flex; gap: 10px; margin-top: 32px; }
-  @media (max-width: 640px) { padding: 0 16px 32px; }`;
-const Top = styled.header`background: ${C.ink}; color: ${C.cream}; padding: 40px 28px 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px 48px; align-items: end; h1 { font-size: clamp(42px, 7.6vw, 112px); font-weight: 900; letter-spacing: -0.065em; line-height: .9; margin: 0; overflow-wrap: anywhere; } p { font-size: 18px; line-height: 1.45; color: #D9D1C7; margin-top: 18px; max-width: 42ch; } .score { display: flex; align-items: flex-end; gap: 16px; } .n { font-size: clamp(96px, 12vw, 180px); font-weight: 900; letter-spacing: -0.08em; line-height: .76; } .m { display: grid; gap: 8px; justify-items: start; font-size: 14px; font-weight: 700; } @media (max-width: 800px) { grid-template-columns: minmax(0, 1fr); padding: 28px 16px 32px; }`;
-const Alert = styled.div`background: ${C.orange}; color: ${C.ink}; padding: 18px 28px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 700; line-height: 1.35; @media (max-width: 800px) { padding: 16px; }`;
-const Act = styled.button`&& { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 28px; min-height: 84px; background: none; border: 0; border-bottom: 1px solid ${C.line}; text-align: left; cursor: pointer; color: ${C.ink}; font-size: clamp(28px, 4vw, 60px); font-weight: 900; letter-spacing: -0.055em; line-height: 1; transition: background 160ms, padding 260ms cubic-bezier(.16,1,.3,1); } &&:hover { background: ${C.ink}; color: ${C.cream}; padding-left: 40px; } &&.sos { color: ${C.redDeep}; } &&.sos:hover { background: ${C.redDeep}; color: #fff; } svg { width: 30px; height: 30px; flex: none; } @media (max-width: 800px) { && { padding: 20px 16px; } }`;
+const Full = styled.div`min-height: 100%; form { max-width: 520px; width: calc(100% - 32px); margin: clamp(28px, 9vh, 96px) auto 40px; padding: 30px; border-radius: 28px; background: ${T.surface}; box-shadow: var(--t-lift-up); animation: cueRise 520ms cubic-bezier(.2,.8,.2,1) backwards; } h1 { font-size: 30px; font-weight: 700; letter-spacing: -.028em; margin: 4px 0 22px; } .prog { display: flex; gap: 5px; margin-bottom: 20px; i { flex: 1; height: 5px; border-radius: 3px; background: ${T.line}; transition: background 260ms; } i.on { background: ${T.btn}; } } .step { font-size: 14px; color: ${T.grey}; } .in { animation: cueRise 340ms cubic-bezier(.2,.8,.2,1) backwards; } .note { font-size: 14px; line-height: 1.5; color: ${T.grey}; margin-top: 9px; } .go { display: flex; gap: 10px; margin-top: 26px; } .go > :last-child { flex: 1; } @media (max-width: 640px) { form { padding: 22px 18px; } }`;
+const Alert = styled.div`background: ${T.warn}; box-shadow: inset 0 0 0 1px ${T.warnLine}; border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.45; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; > span:nth-child(2) { flex: 1 1 260px; font-weight: 500; }`;
+const Mine = styled(Panel)`display: flex; flex-wrap: wrap; align-items: center; gap: 12px 34px; padding: 22px 28px; border-radius: 26px; .m { flex: 1 1 320px; min-width: 0; } .l { font-size: 15px; font-weight: 600; } .v { display: flex; align-items: baseline; gap: 9px; margin-top: 4px; font-size: 15px; color: ${T.grey}; } .v b { font-size: 60px; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: ${T.ink}; } .v > :last-child { align-self: center; margin-left: auto; } .p { font-size: 14px; line-height: 1.5; color: ${T.grey}; margin-top: 34px; } @media (max-width: 640px) { padding: 18px; }`;
 
+const SERVICES = [['/community-sanitation', 'Report a sanitation issue', 'Garbage, open drains or standing water.', TbMessageReport], ['/community-symptoms', 'Symptom guidance', 'General advice on when to visit a clinic.', TbStethoscope], ['/vaccinations', 'Vaccination records', 'Doses received, due and overdue.', TbVaccine], ['/leaderboard', 'Ward health status', 'Risk level for every ward.', TbMap2], ['/health-passport', 'Health record', 'Personal details and sharing permissions.', TbId], ['/sos', 'Emergency contacts', 'Call 108 for an ambulance.', TbPhoneCall]];
 const LANGS = [['mr', 'मराठी'], ['hi', 'हिंदी'], ['en', 'English']];
-const HEAD = ['What is your name?', 'Where do you live?', 'Which language?'];
+const HEAD = ['Your name', 'Your ward', 'Preferred language'];
 
 export default function CommunityOnboarding() {
   const navigate = useNavigate();
@@ -36,17 +38,14 @@ export default function CommunityOnboarding() {
   if (!userProfile) {
     return (
       <Full>
-        <div className="bar"><Link to="/" aria-label="CUE home"><Logo height={26} /></Link><Link to="/">Change role</Link></div>
-        <div className="steps" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step}><i style={{ transform: `scaleX(${step / 3})` }} /></div>
-        <AnimatePresence mode="wait">
-          <motion.form key={step} onSubmit={next} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
-            <h1>{HEAD[step - 1]}</h1>
-            {step === 1 && <Field><label htmlFor="cu-name">First name is enough</label><Input id="cu-name" type="text" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus /><p className="note">Saved only in this browser.</p></Field>}
+        <PortalBar />
+          <form onSubmit={next}>
+            <div className="prog" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}</div><div className="in" key={step}><p className="step">Step {step} of 3</p><h1>{HEAD[step - 1]}</h1>
+            {step === 1 && <Field><label htmlFor="cu-name">First name</label><Input id="cu-name" type="text" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus /><p className="note">Saved only in this browser.</p></Field>}
             {step === 2 && <Field><label htmlFor="cu-ward">Ward</label><Select id="cu-ward" value={ward} onChange={(e) => setWard(e.target.value)}>{Object.values(wardData).map((w) => <option key={w.id} value={w.id}>{wardNo(w.displayName || w.name)}</option>)}</Select></Field>}
-            {step === 3 && <Field role="group" aria-label="Language"><Choices>{LANGS.map(([k, t]) => <Choice key={k} type="button" lang={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{t}</Choice>)}</Choices><p className="note">We save your choice. These pages are in English only for now.</p></Field>}
-            <div className="go">{step > 1 && <Button type="button" $v="line" onClick={() => setStep(step - 1)}><FiArrowLeft aria-hidden="true" /> Back</Button>}<Button type="submit" disabled={!ready}>{step < 3 ? 'Next' : 'Finish'} <FiArrowRight aria-hidden="true" /></Button></div>
-          </motion.form>
-        </AnimatePresence>
+            {step === 3 && <Field role="group" aria-label="Language"><Choices>{LANGS.map(([k, t]) => <Choice key={k} type="button" lang={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{t}</Choice>)}</Choices><p className="note">These pages are currently in English only.</p></Field>}
+            </div><div className="go">{step > 1 && <Button type="button" $v="line" onClick={() => setStep(step - 1)}>Back</Button>}<Button type="submit" disabled={!ready}>{step < 3 ? 'Continue' : 'Save and open portal'}</Button></div>
+          </form>
       </Full>
     );
   }
@@ -55,15 +54,13 @@ export default function CommunityOnboarding() {
   const hot = w.hri >= 65;
   return (
     <CommunityLayout>
-      <Top>
-        <div><h1>Hello, {userProfile.name.trim().split(' ')[0]}</h1><p>{w.no}{w.label && `, ${w.label}`}. The score shows how much health risk your ward faces. Lower is better.</p></div>
-        <div className="score"><span className="n"><NumberTicker value={w.hri} duration={800} /></span><span className="m">out of 100<RiskBadge level={w.level} /><IllustrativeTag ink /></span></div>
-      </Top>
-      {hot && <Alert role="note"><span>Dengue risk is up in {w.no}. Empty any standing water at home today.</span><IllustrativeTag>Illustrative alert</IllustrativeTag></Alert>}
-      <Act type="button" onClick={() => navigate('/community-sanitation')}>Report a problem <FiArrowUpRight aria-hidden="true" /></Act>
-      <Act type="button" onClick={() => navigate('/community-symptoms')}>Check symptoms <FiArrowUpRight aria-hidden="true" /></Act>
-      <Act type="button" onClick={() => navigate('/vaccinations')}>Family vaccines <FiArrowUpRight aria-hidden="true" /></Act>
-      <Act type="button" className="sos" onClick={() => navigate('/sos')}>Emergency <FiArrowUpRight aria-hidden="true" /></Act>
+      <PageHead><h1>Residents’ portal</h1><p>Services for {userProfile.name.trim().split(' ')[0]} in {wardName(w.id)}.</p></PageHead>
+      <Section>
+        <Mine as="div"><WardShape id={w.id} color={RISK[w.level].color} size={176} /><div className="m"><div className="l">Health Risk Index, {w.no}</div><div className="v"><b>{w.hri}</b>out of 100<RiskBadge level={w.level}>{RISK[w.level].word} risk</RiskBadge></div><RiskScale value={w.hri} level={w.level} /><p className="p">Lower is better. This is an illustrative figure, not a live record.</p></div></Mine>
+        {hot && <Alert role="note"><TbAlertTriangle size={24} aria-hidden="true" /><span>Dengue risk in {w.no} is high. Empty and cover any standing water at home.</span><IllustrativeTag>Illustrative notice</IllustrativeTag></Alert>}
+        <h2 style={{ margin: '30px 0 14px' }}>Services</h2>
+        <Tiles>{SERVICES.map(([to, t, d, I]) => <Tile key={to} Icon={I} title={t} text={d} bad={to === '/sos'} onClick={() => navigate(to)} />)}</Tiles>
+      </Section>
     </CommunityLayout>
   );
 }

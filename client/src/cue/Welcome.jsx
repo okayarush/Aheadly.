@@ -1,34 +1,29 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { FiArrowUpRight } from 'react-icons/fi';
-import { C } from './tokens';
-import Logo, { MadeByArva } from './Logo';
+import { FiArrowRight } from 'react-icons/fi';
+import { T } from './theme';
+import { MadeByArva } from './Logo';
 import { Button } from './ui';
+import PortalBar from './PortalBar';
 
-// Shared front door for the City, Hospital and ASHA portals.
-const Hero = styled.header`background: ${C.ink}; color: ${C.cream}; padding: 0 28px 56px; .bar { height: 72px; display: flex; align-items: center; justify-content: space-between; margin-bottom: clamp(36px, 8vh, 96px); } .bar a:last-child { color: ${C.cream}; font-size: 14px; font-weight: 700; padding: 12px 0; text-underline-offset: 4px; }
-  h1 { font-size: clamp(44px, 9vw, 150px); font-weight: 900; letter-spacing: -0.065em; line-height: .88; margin: 0; max-width: 11ch; } .foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 48px; margin-top: 36px; } p { font-size: clamp(17px, 1.5vw, 21px); line-height: 1.45; max-width: 44ch; color: #D9D1C7; }
-  h1 span { display: inline-block; overflow: hidden; vertical-align: top; padding: .04em .06em .16em 0; margin: -.04em 0 -.16em; } h1 i { display: inline-block; font-style: normal; animation: up 760ms cubic-bezier(.16,1,.3,1) both; animation-delay: calc(var(--i) * 60ms + 80ms); } @keyframes up { from { transform: translateY(115%); } }
-  @media (max-width: 640px) { padding: 0 16px 36px; }`;
-const Task = styled.button`
-  && { position: relative; isolation: isolate; overflow: hidden; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 6px 40px; align-items: center; padding: 26px 28px; text-align: left; background: none; border: 0; border-bottom: 1px solid ${C.line}; color: ${C.ink}; cursor: pointer; }
-  &::before { content: ''; position: absolute; inset: 0; background: ${C.orange}; transform: scaleY(0); transform-origin: bottom; transition: transform 340ms cubic-bezier(.16,1,.3,1); z-index: -1; } &:hover::before, &:focus-visible::before { transform: none; }
-  b { font-size: clamp(26px, 3.8vw, 56px); font-weight: 900; letter-spacing: -0.055em; line-height: .98; } span { font-size: 17px; line-height: 1.45; color: ${C.grey}; transition: color 140ms; } &:hover span, &:focus-visible span { color: ${C.ink}; } svg { width: 30px; height: 30px; justify-self: end; transition: transform 300ms cubic-bezier(.16,1,.3,1); } &:hover svg { transform: translate(3px, -3px); }
-  @media (max-width: 800px) { && { grid-template-columns: minmax(0, 1fr) 28px; padding: 20px 16px; } span { grid-column: 1; font-size: 16px; } svg { grid-row: 1; grid-column: 2; width: 24px; height: 24px; } }`;
-const Foot = styled.footer`display: flex; flex-wrap: wrap; gap: 12px 40px; justify-content: space-between; align-items: center; padding: 28px; border-top: 1px solid ${C.line}; p { font-size: 14px; color: ${C.grey}; line-height: 1.5; } @media (max-width: 640px) { padding: 24px 16px; }`;
+// Entry page shared by the municipal, hospital, resident and ASHA portals.
+export const Wrap = styled.div`max-width: 1176px; margin: 0 auto; padding: 0 28px; @media (max-width: 640px) { padding: 0 16px; }`;
+const Head = styled.header`padding: clamp(44px, 8vw, 92px) 0 clamp(30px, 5vw, 54px); .ic { width: 64px; height: 64px; border-radius: 19px; display: grid; place-items: center; background: ${T.btn}; color: #fff; margin-bottom: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--t-lift); } h1 { font-size: clamp(36px, 6vw, 60px); font-weight: 700; letter-spacing: -.038em; line-height: 1.03; text-wrap: balance; } p { font-size: clamp(17px, 2vw, 20px); line-height: 1.45; max-width: 56ch; margin: 16px 0 26px; color: ${T.grey}; } && button { min-height: 50px; padding: 0 24px; font-size: 16px; border-radius: 15px; } > * { animation: cueRise 560ms cubic-bezier(.2,.8,.2,1) backwards; } > *:nth-child(2) { animation-delay: 50ms; } > *:nth-child(3) { animation-delay: 110ms; } > *:nth-child(4) { animation-delay: 170ms; }`;
+export const Tiles = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(min(${(p) => p.$min || '300px'}, 100%), 1fr)); gap: 12px;`;
+// A card that opens something: icon, title, one line, and an arrow that leans forward on hover.
+const Card = styled.button`&& { position: relative; width: 100%; display: grid; grid-template-columns: 46px minmax(0, 1fr) 20px; gap: 2px 14px; align-items: center; padding: 18px; text-align: left; background: ${T.surface}; color: ${T.ink}; border-radius: 20px; box-shadow: var(--t-lift); font: 400 14px/1.45 ${T.font}; text-decoration: none; transition: box-shadow 220ms, transform 260ms cubic-bezier(.2,.8,.2,1); } &&:hover { box-shadow: var(--t-lift-up); transform: translateY(-2px); } &&:active { transform: scale(.985); }
+  .i { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: ${(p) => (p.$bad ? T.bad : T.actionSoft)}; color: ${(p) => (p.$bad ? T.surface : T.action)}; } b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; } .d { color: ${T.grey}; } .a { color: ${T.grey}; transition: transform 260ms cubic-bezier(.2,.8,.2,1), color 160ms; } &&:hover .a { transform: translateX(4px); color: ${T.action}; }`;
+export const Tile = ({ Icon, title, text, onClick, bad, ...rest }) => <Card type="button" onClick={onClick} $bad={bad} {...rest}><span className="i"><Icon size={23} aria-hidden="true" /></span><span><b>{title}</b><span className="d">{text}</span></span><FiArrowRight className="a" size={18} aria-hidden="true" /></Card>;
+export const Foot = () => <footer style={{ padding: '34px 0 30px' }}><Wrap style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 32px', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: T.grey }}><span>CUE is a prototype. It is not in use by any municipal corporation.</span><MadeByArva color="inherit" /></Wrap></footer>;
 
-export default function Welcome({ title, text, cta, onEnter, tasks, children }) {
+export default function Welcome({ title, text, cta, onEnter, tasks, Icon, children }) {
   return (
     <div>
-      <Hero>
-        <div className="bar"><Link to="/" aria-label="CUE home"><Logo height={26} color={C.cream} /></Link><Link to="/">Change role</Link></div>
-        <h1 aria-label={title}>{title.split(' ').map((w, i) => <React.Fragment key={i}>{i > 0 && ' '}<span aria-hidden="true"><i style={{ '--i': i }}>{w}</i></span></React.Fragment>)}</h1>
-        <div className="foot"><p>{text}</p><Button onClick={onEnter} style={{ minHeight: 56, padding: '16px 26px', fontSize: 17 }}>{cta} <FiArrowUpRight aria-hidden="true" /></Button></div>
-      </Hero>
-      {tasks.map((t) => <Task key={t.t} type="button" onClick={t.go}><b>{t.t}</b><span>{t.d}</span><FiArrowUpRight aria-hidden="true" /></Task>)}
-      {children}
-      <Foot><p>CUE is a prototype with illustrative data. It is not in use by any city.</p><MadeByArva /></Foot>
+      <PortalBar />
+      <Wrap><Head>{Icon && <div className="ic"><Icon size={34} aria-hidden="true" /></div>}<h1>{title}</h1><p>{text}</p><Button onClick={onEnter}>{cta}</Button></Head></Wrap>
+      <Wrap style={{ paddingBottom: 26 }}><h2 style={{ fontSize: 21, fontWeight: 650, letterSpacing: '-.018em', marginBottom: 14 }}>Services in this portal</h2><Tiles>{tasks.map((t) => <Tile key={t.t} Icon={t.Icon} title={t.t} text={t.d} onClick={t.go} />)}</Tiles></Wrap>
+      {children && <Wrap style={{ paddingLeft: 0, paddingRight: 0 }}>{children}</Wrap>}
+      <Foot />
     </div>
   );
 }

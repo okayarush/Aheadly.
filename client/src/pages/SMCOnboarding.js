@@ -1,18 +1,20 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FiClipboard, FiFileText, FiGrid, FiMap, FiMessageSquare, FiTrendingUp } from 'react-icons/fi';
+import { TbBuildingCommunity } from 'react-icons/tb';
 import Welcome from '../cue/Welcome';
+import { openAsk } from '../cue/ask/open';
 
 export default function SMCOnboarding() {
-  const navigate = useNavigate();
-  // The assistant only exists on pages with the sidebar, so open the map first.
-  const assistant = () => { navigate('/digital-twin'); setTimeout(() => window.dispatchEvent(new CustomEvent('aheadly-open-copilot')), 500); };
-  const tasks = [
-    { t: 'Ward map', d: 'See every ward’s score and what is driving it.', go: () => navigate('/digital-twin') },
-    { t: 'Action planner', d: 'Choose actions and compare the score before and after.', go: () => navigate('/intervention-planner') },
-    { t: 'Forecast and replay', d: 'Check where the next outbreak is likely, or replay one day by day.', go: () => navigate('/FutureOverview') },
-    { t: 'Policy brief', d: 'Print one page for one ward, ready for sign-off.', go: () => navigate('/policy-brief') },
-    { t: 'Assistant', d: 'Ask about the ward you are looking at.', go: assistant },
-    { t: 'Data sources', d: 'Check where each number comes from.', go: () => navigate('/data-sources') },
-  ];
-  return <Welcome title="Know which ward to help first" text="For municipal health officers, ward officers and city leaders in Solapur." cta="Open the ward map" onEnter={() => navigate('/digital-twin')} tasks={tasks} />;
+  const navigate = useNavigate(); const to = (p) => () => navigate(p);
+  // The assistant only exists on pages with the sidebar, so open the overview first.
+  const assistant = () => { navigate('/overview'); openAsk(); };
+  return <Welcome Icon={TbBuildingCommunity} title="Municipal officers’ portal" text="For municipal commissioners, health officers and ward officers. Monitor health risk by ward, plan interventions and prepare briefs for approval." cta="Open city overview" onEnter={to('/overview')} tasks={[
+    { Icon: FiGrid, t: 'City overview', d: 'All 16 wards ranked by health risk, with reported cases and data status.', go: to('/overview') },
+    { Icon: FiMap, t: 'Ward risk map', d: 'Health, environment and sanitation indicators on a ward map.', go: to('/digital-twin') },
+    { Icon: FiTrendingUp, t: 'Outbreak forecast', d: 'Likelihood of an outbreak by ward over 7 or 14 days.', go: to('/FutureOverview') },
+    { Icon: FiClipboard, t: 'Intervention planning', d: 'Evidence, resources and projected outcome for each recommended intervention.', go: to('/intervention-planner') },
+    { Icon: FiFileText, t: 'Ward briefs', d: 'A printable brief for one ward, and public advisories.', go: to('/policy-brief') },
+    { Icon: FiMessageSquare, t: 'Ask CUE', d: 'Ask anything and get a short answer, with the ward data behind it.', go: assistant },
+  ]} />;
 }

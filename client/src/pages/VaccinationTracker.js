@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import toast from 'react-hot-toast';
-import { FiArrowLeft, FiArrowRight, FiCheck, FiClock, FiMapPin, FiUserPlus } from 'react-icons/fi';
 import CommunityLayout from '../components/layout/CommunityLayout';
-import { C } from '../cue/tokens';
-import { PageHead, Section, Split } from '../cue/Page';
-import { Button, IllustrativeTag, NumberTicker } from '../cue/ui';
+import { TbAlertTriangle, TbCalendarDue, TbCheck } from 'react-icons/tb';
+import { T } from '../cue/theme';
+import { PageHead, Rows, Section, Split } from '../cue/Page';
+import { Button, IllustrativeTag } from '../cue/ui';
 
-const Sum = styled.button`&& { width: 100%; background: ${C.ink}; color: ${C.cream}; border: 0; text-align: left; cursor: pointer; padding: 40px 28px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px 40px; align-items: end; } .n { font-size: clamp(120px, 20vw, 300px); font-weight: 900; letter-spacing: -0.08em; line-height: .76; } .t { font-size: clamp(20px, 2.4vw, 34px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; } .bar { display: flex; gap: 4px; margin-top: 20px; } .bar i { flex: 1; height: 16px; background: ${C.ink3}; } .bar i.on { background: ${C.orange}; } svg { width: 34px; height: 34px; transition: transform 260ms cubic-bezier(.16,1,.3,1); } &:hover svg { transform: translateX(6px); } @media (max-width: 700px) { && { grid-template-columns: minmax(0, 1fr) auto; padding: 28px 16px; } .t { grid-column: 1 / -1; grid-row: 2; } }`;
-const Person = styled.button`&& { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px 0; min-height: 88px; background: none; border: 0; border-top: 2px solid ${C.ink}; text-align: left; cursor: pointer; color: ${C.ink}; transition: background 160ms, padding 240ms cubic-bezier(.16,1,.3,1); } &&:hover { background: ${C.cream2}; padding-left: 14px; padding-right: 14px; } b { display: block; font-size: clamp(26px, 4vw, 54px); font-weight: 900; letter-spacing: -0.055em; line-height: 1; } span span { display: block; font-size: 16px; color: ${C.grey}; margin-top: 8px; } svg { width: 26px; height: 26px; flex: none; }`;
-const Dose = styled.li`display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: start; padding: 18px 0; border-top: 1px solid ${C.line}; b { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; } .d { font-size: 16px; font-weight: 700; margin-top: 4px; color: ${(p) => (p.$late ? C.redDeep : C.ink)}; } .s { font-size: 15px; line-height: 1.45; color: ${C.grey}; margin-top: 3px; } .k { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; padding: 6px 9px; border: 1.5px solid ${C.ink}; } .k.verified { background: ${C.ink}; color: ${C.cream}; }`;
-const STATUS = { verified: ['Confirmed', FiCheck], pending: ['Not confirmed', FiClock], scheduled: ['Planned', FiClock] };
+const Dose = styled.li`display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 4px 15px; align-items: center; font-size: 15px; && { padding: 13px 0; } i { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: ${(p) => (p.$kind === 'done' ? T.actionSoft : p.$late ? T.bad : T.warn)}; color: ${(p) => (p.$kind === 'done' ? T.action : p.$late ? T.surface : T.ink)}; } b { font-weight: 600; } .d { font-size: 14px; font-weight: 500; color: ${(p) => (p.$late ? T.bad : T.ink)}; } .s { font-size: 13px; line-height: 1.45; color: ${T.grey}; } .k { font-size: 13px; font-weight: 500; } @media (max-width: 560px) { .k { grid-column: 2; } }`;
+const Who = styled.button`&& { width: 100%; padding: 22px; border-radius: 24px; background: ${T.surface}; color: ${T.ink}; box-shadow: var(--t-lift); text-align: left; font: 400 14px/1.45 ${T.font}; transition: transform 280ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; } &&:hover { transform: translateY(-3px); box-shadow: var(--t-lift-up); } .t { display: flex; align-items: center; gap: 15px; } .a { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: ${T.btn}; color: #fff; font-size: 20px; font-weight: 650; } b { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.015em; } .m { color: ${T.grey}; } .bar { display: flex; gap: 4px; margin: 20px 0 9px; } .bar i { flex: 1; height: 9px; border-radius: 5px; background: ${T.good}; } .bar i.due { background: none; box-shadow: inset 0 0 0 1.5px ${T.bad}; } .g { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; } .g span:last-child { color: ${T.action}; font-weight: 600; }`;
+const STATUS = { verified: 'Confirmed', pending: 'Not confirmed', scheduled: 'Scheduled' };
 
 const MOCK_FAMILY = [
   {
@@ -57,37 +56,35 @@ const MOCK_FAMILY = [
   }
 ];
 
-function Doses({ title, list }) {
+function Doses({ title, list, kind }) {
   if (!list.length) return null;
   return (
-    <Section><Split><h2>{title}</h2><ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-      {list.map((v) => { const [t, I] = STATUS[v.status]; return <Dose key={v.name} $late={v.date.startsWith('Overdue')}><div><b>{v.name}</b><div className="d">{v.date}</div>{v.source && <div className="s">{v.source}</div>}</div><span className={`k ${v.status}`}><I aria-hidden="true" />{t}</span></Dose>; })}
-    </ul></Split></Section>
+    <Section><Split><h2>{title}</h2><Rows>
+      {list.map((v) => { const late = v.date.startsWith('Overdue'); const I = kind === 'done' ? TbCheck : late ? TbAlertTriangle : TbCalendarDue; return <Dose key={v.name} $kind={kind} $late={late}><i><I size={22} aria-hidden="true" /></i><div><b>{v.name}</b><div className="d">{v.date}</div>{v.source && <div className="s">{v.source}</div>}</div><span className="k">{STATUS[v.status]}</span></Dose>; })}
+    </Rows></Split></Section>
   );
 }
 
 export default function VaccinationTracker() {
-  const [view, setView] = useState('landing'); const [selectedMember, setSelectedMember] = useState(MOCK_FAMILY[0]);
-  const handleMemberSelect = (member) => { setSelectedMember(member); setView('timeline'); };
-  const soon = (t) => toast(`${t} is not part of this demo yet`);
+  const [selectedMember, setSelectedMember] = useState(null);
+  const soon = (t) => toast(`${t} is not available in this demonstration.`);
+  const m = selectedMember;
   return (
     <CommunityLayout>
-      {view !== 'timeline' && <PageHead><h1>Never miss a dose</h1><p>See what your family has had, what is due and what comes next.</p><div className="tags"><IllustrativeTag>Sample family</IllustrativeTag></div></PageHead>}
-      {view === 'landing' && <Sum type="button" onClick={() => setView('members')}><span className="n"><NumberTicker value={4} duration={700} /></span><span className="t">of 6 recommended vaccines are up to date. See the family.<span className="bar" aria-hidden="true">{[1, 2, 3, 4, 5, 6].map((n) => <i key={n} className={n <= 4 ? 'on' : ''} />)}</span></span><FiArrowRight aria-hidden="true" /></Sum>}
-      {view === 'members' && (
-        <Section $tight>
-          <Button $v="line" style={{ marginBottom: 24 }} onClick={() => setView('landing')}><FiArrowLeft aria-hidden="true" /> Summary</Button>
-          {MOCK_FAMILY.map((m) => <Person key={m.id} type="button" onClick={() => handleMemberSelect(m)}><span><b>{m.name}</b><span>{m.age}, {m.vaccines.due.length} due</span></span><FiArrowRight aria-hidden="true" /></Person>)}
-          <Button $v="line" style={{ marginTop: 20 }} onClick={() => soon('Adding a person')}><FiUserPlus aria-hidden="true" /> Add a person</Button>
-        </Section>
-      )}
-      {view === 'timeline' && (
+      {!m ? (
         <>
-          <PageHead><Button $v="line" style={{ marginBottom: 24 }} onClick={() => setView('members')}><FiArrowLeft aria-hidden="true" /> Family</Button><h1>{selectedMember.name}</h1><p>{selectedMember.age}</p><div className="tags"><IllustrativeTag>Sample record</IllustrativeTag></div></PageHead>
-          <Doses title="Due or overdue" list={selectedMember.vaccines.due} /><Doses title="Coming up" list={selectedMember.vaccines.upcoming} /><Doses title="Done" list={selectedMember.vaccines.completed} />
+          <PageHead><h1>Vaccination records</h1><p>Doses received, due and overdue for each family member.</p><div className="tags"><IllustrativeTag>Sample family</IllustrativeTag></div></PageHead>
+          <Section>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 12 }}>{MOCK_FAMILY.map((x) => { const d = x.vaccines.completed.length; const u = x.vaccines.due.length; return <Who key={x.id} type="button" aria-label={`View record for ${x.name}, ${x.age}. ${d} received, ${u} due or overdue.`} onClick={() => setSelectedMember(x)}><div className="t"><span className="a">{x.name.split(' ').map((n) => n[0]).join('')}</span><div><b>{x.name}</b><span className="m">{x.age}</span></div></div><div className="bar" aria-hidden="true">{Array.from({ length: d + u }, (_, i) => <i key={i} className={i < d ? '' : 'due'} />)}</div><div className="g"><span>{d} received, {u} due or overdue</span><span>View record</span></div></Who>; })}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}><Button $v="line" onClick={() => soon('Adding a family member')}>Add family member</Button><Button $v="line" onClick={() => soon('The vaccination centre search')}>Find a vaccination centre</Button></div>
+          </Section>
+        </>
+      ) : (
+        <>
+          <PageHead><Button $v="line" style={{ marginBottom: 14 }} onClick={() => setSelectedMember(null)}>Back to family list</Button><h1>{m.name}</h1><p>{m.age}</p><div className="tags"><IllustrativeTag>Sample record</IllustrativeTag></div></PageHead>
+          <Doses title="Due or overdue" list={m.vaccines.due} /><Doses title="Upcoming" list={m.vaccines.upcoming} /><Doses kind="done" title="Received" list={m.vaccines.completed} />
         </>
       )}
-      <Section $tight><Button $v="ink" onClick={() => soon('The centre finder')}><FiMapPin aria-hidden="true" /> Find a vaccination centre</Button></Section>
     </CommunityLayout>
   );
 }

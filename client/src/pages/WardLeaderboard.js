@@ -1,35 +1,35 @@
-import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
 import styled from 'styled-components';
-import { FiArrowRight } from 'react-icons/fi';
+import { TbStethoscope, TbTrash, TbVaccine } from 'react-icons/tb';
+import { useNavigate } from 'react-router-dom';
 import CommunityLayout from '../components/layout/CommunityLayout';
-import { wardData } from '../data/unifiedHealthData';
-import { C } from '../cue/tokens';
-import { Lead, Rows, Section, Split } from '../cue/Page';
+import { RISK } from '../cue/tokens';
+import { T } from '../cue/theme';
+import StaticField from '../cue/map/StaticField';
+import { useGeo } from '../cue/WardShape';
+import { Tile, Tiles } from '../cue/Welcome';
+import { PageHead, Panel, Section, TableWrap } from '../cue/Page';
 import { savedWard } from '../cue/Form';
-import { Button, IllustrativeTag, NumberTicker } from '../cue/ui';
-import { wardById, wardNo } from '../cue/map/wardModel';
+import { IllustrativeTag, RiskBadge } from '../cue/ui';
+import { WARDS, hriValues, wardById, wardName } from '../cue/map/wardModel';
 
-const Hero = styled.header`background: ${C.ink}; color: ${C.cream}; padding: 40px 28px 44px; h1 { font-size: clamp(24px, 3vw, 40px); font-weight: 900; letter-spacing: -0.045em; margin: 0; } .n { font-size: clamp(150px, 27vw, 420px); font-weight: 900; letter-spacing: -0.08em; line-height: .76; margin: 30px 0 28px -0.04em; } p { font-size: 18px; line-height: 1.45; max-width: 46ch; color: #D9D1C7; margin-bottom: 16px; } @media (max-width: 640px) { padding: 28px 16px 34px; }`;
-const Board = styled.ol`list-style: none; padding: 0; margin: 28px 0 0; li { display: grid; grid-template-columns: 56px minmax(0, 260px) minmax(0, 1fr) 48px; gap: 16px; align-items: center; min-height: 52px; border-top: 1px solid ${C.line}; font-size: 17px; font-weight: 700; } b { font-size: 24px; font-weight: 900; letter-spacing: -0.05em; } i { display: block; height: 14px; background: ${C.grey}; transform-origin: left; animation: g 800ms cubic-bezier(.16,1,.3,1) both; } @keyframes g { from { transform: scaleX(0); } } span:last-child { text-align: right; font-variant-numeric: tabular-nums; } small { display: block; font-size: 14px; font-weight: 500; color: ${C.grey}; } li.me { background: ${C.orange}; padding: 0 12px; margin: 0 -12px; } li.me i { background: ${C.ink}; } li.me small { color: ${C.ink}; } @media (max-width: 640px) { li { grid-template-columns: 40px minmax(0, 1fr) 72px 34px; gap: 10px; font-size: 16px; padding: 8px 0; } }`;
+const ACTIONS = [['Report uncollected garbage or standing water', '/community-sanitation', 'Open the report form', TbTrash], ['Check that family vaccinations are up to date', '/vaccinations', 'View vaccination records', TbVaccine], ['Seek early advice for a fever', '/community-symptoms', 'Open symptom guidance', TbStethoscope]];
 
-export default function WardLeaderboard() {
-  const navigate = useNavigate();
-  const userWardId = savedWard();
-  // Lower risk means a higher place.
-  const ranked = useMemo(() => Object.values(wardData).map((w) => ({ id: w.id, score: Math.round(100 - w.hri.total) })).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)), []);
-  const userRank = ranked.findIndex((w) => w.id === userWardId) + 1;
-  const ideas = [['Report garbage and standing water', 'Both raise the risk in your ward.', '/community-sanitation', 'Report a problem'], ['Finish your family’s vaccines', 'Covered homes protect the ones next door.', '/vaccinations', 'See vaccines'], ['Check a fever early', 'Early care stops a cluster from growing.', '/community-symptoms', 'Check symptoms']];
+const SCORES = hriValues();
+const Two = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; .map { height: 430px; } .stick { position: sticky; top: 80px; } @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); .stick { position: static; } .map { height: 330px; } }`;
+
+export default function WardStatus() {
+  const mine = savedWard(); const navigate = useNavigate(); const geo = useGeo(); const [hot, setHot] = useState(null); const w = wardById[hot || mine] || WARDS[0];
   return (
     <CommunityLayout>
-      <Hero><h1>{wardNo(userWardId)} is in place</h1><div className="n"><NumberTicker value={userRank} duration={900} /></div><p>Out of 16 wards, with the lowest health risk first.</p><IllustrativeTag ink>Illustrative ranking</IllustrativeTag></Hero>
-      <Section>
-        <Split><h2>Move your ward up</h2><Rows>{ideas.map(([a, b, to, c]) => <li key={to}><h3>{a}</h3><p>{b}</p><Button $v="line" style={{ marginTop: 12 }} onClick={() => navigate(to)}>{c} <FiArrowRight aria-hidden="true" /></Button></li>)}</Rows></Split>
-      </Section>
-      <Section>
-        <h2>All 16 wards</h2><Lead>The number is 100 minus the ward&apos;s risk score. Higher is healthier.</Lead>
-        <Board>{ranked.map((w, i) => <li key={w.id} className={w.id === userWardId ? 'me' : ''}><b>{i + 1}</b><span>{wardNo(w.id)}<small>{(wardById[w.id] || {}).label}</small></span><i style={{ width: `${w.score}%`, animationDelay: `${i * 30}ms` }} /><span>{w.score}</span></li>)}</Board>
-      </Section>
+      <PageHead><h1>Ward health status</h1><p>Health Risk Index for every ward, from 0 to 100. A lower value means lower risk.</p><div className="tags"><IllustrativeTag>Illustrative values</IllustrativeTag></div></PageHead>
+      <Section><Two>
+        <Panel className="stick"><header><h2>{w.id === mine ? 'Your ward: ' : ''}{wardName(w.id)}</h2><RiskBadge level={w.level}>{w.hri}, {RISK[w.level].word.toLowerCase()}</RiskBadge></header><div className="map"><StaticField geo={geo} values={SCORES} selected={mine} hover={hot} onHover={setHot} pad={18} label="Map of 16 wards coloured by Health Risk Index, with your ward outlined. The table has the same values." /></div></Panel>
+        <TableWrap tabIndex={0} role="region" aria-label="Table by ward"><table><thead><tr><th scope="col">Ward</th><th scope="col" className="num">HRI</th><th scope="col">Risk level</th></tr></thead><tbody>
+          {[...WARDS].sort((a, b) => (b.id === mine) - (a.id === mine) || a.hri - b.hri).map((x) => <tr key={x.id} className={hot === x.id ? 'hot' : ''} onMouseEnter={() => setHot(x.id)} onMouseLeave={() => setHot(null)} style={x.id === mine ? { background: T.actionSoft } : undefined}><th scope="row" className="wrap">{wardName(x.id)}{x.id === mine && ', your ward'}</th><td className="num">{x.hri}</td><td><RiskBadge level={x.level} /></td></tr>)}
+        </tbody></table></TableWrap>
+      </Two></Section>
+      <Section><h2 style={{ marginBottom: 14 }}>How residents can reduce risk</h2><Tiles>{ACTIONS.map(([a, to, c, I]) => <Tile key={to} Icon={I} title={a} text={c} onClick={() => navigate(to)} />)}</Tiles></Section>
     </CommunityLayout>
   );
 }

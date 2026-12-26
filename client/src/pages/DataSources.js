@@ -1,61 +1,57 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
-import { C } from '../cue/tokens';
-import { PageHead, Rows, Section, TableWrap, Tabs } from '../cue/Page';
-import { IllustrativeTag, Micro } from '../cue/ui';
+import { TbActivityHeartbeat, TbFileText, TbFlag, TbSpeakerphone, TbTrendingUp } from 'react-icons/tb';
+import { T } from '../cue/theme';
+import Composition, { SOURCE_ICON } from '../cue/Composition';
+import { PageHead, Panel, Section, TableWrap } from '../cue/Page';
+import { IllustrativeTag } from '../cue/ui';
 
 const SOURCES = [
-  { id: 'asha', t: 'ASHA surveys', w: 31, d: 'Symptoms and living conditions, household by household.', demo: 'The survey form works, but answers are not saved or scored yet.',
-    m: { From: 'ASHA workers using the CUE field app.', Why: 'Symptoms at the doorstep are the earliest human signal of a cluster. Three or more high-risk households in one ward within 48 hours would raise an alert.', 'How often': 'On every submission.', Path: 'Survey, remove names, group by ward, score' },
+  { id: 'asha', t: 'ASHA household surveys', w: 31, d: 'Symptoms and living conditions, household by household.', demo: 'The survey form works, but answers are not saved or scored yet.',
+    m: { Origin: 'ASHA workers using the CUE field app.', Purpose: 'Symptoms at the doorstep are the earliest human signal of a cluster. Three or more high-risk households in one ward within 48 hours would raise an alert.', 'Update frequency': 'On every submission.', Processing: 'Survey, remove names, group by ward, score' },
     h: ['Survey', 'Area', 'Symptoms', 'Risk'], r: [['8921', 'North', 'Fever, rash', 'High'], ['8922', 'South', 'Cough, fatigue', 'Moderate'], ['8923', 'West', 'None', 'Low'], ['8926', 'North', 'Joint pain', 'High']] },
-  { id: 'hms', t: 'Hospital reports', w: 24, d: 'Cases, beds and medicine stock.', demo: 'The case form works, but its entries stay in the hospital portal. They do not change the ward score yet.',
-    m: { From: 'A planned read-only adapter for hospital record systems, using the FHIR R4 standard.', Why: 'Admissions confirm what field and satellite signals suggest.', 'How often': 'Planned: beds every 15 minutes, cases on admission.', Path: 'Hospital system, remove names, convert to FHIR, score' },
+  { id: 'hms', t: 'Hospital case reports', w: 24, d: 'Cases, beds and medicine stock.', demo: 'The case form works, but its entries stay in the hospital portal. They do not change the ward score yet.',
+    m: { Origin: 'A planned read-only adapter for hospital record systems, using the FHIR R4 standard.', Purpose: 'Admissions confirm what field and satellite signals suggest.', 'Update frequency': 'Planned: beds every 15 minutes, cases on admission.', Processing: 'Hospital system, remove names, convert to FHIR, score' },
     h: ['ICD-10', 'Condition', 'Severity', 'Area'], r: [['A90', 'Dengue fever', 'Severe', 'North'], ['J06.9', 'Acute respiratory infection', 'Moderate', 'East'], ['A09', 'Gastroenteritis', 'Moderate', 'South']] },
-  { id: 'nasa', t: 'Satellite', w: 22, d: 'Ground heat, vegetation and standing water.', demo: 'Saved ward files are used on the map. Vegetation is from 2023. The heat file has no date.',
-    m: { From: 'ECOSTRESS for surface temperature and Sentinel-2 for vegetation.', Why: 'High heat with few plants points to stress, and standing water points to breeding sites.', 'How often': 'Planned: after each satellite pass, every few days.', Path: 'Image, clip to ward, scale to 0 to 100, score' },
+  { id: 'nasa', t: 'Satellite observations', w: 22, d: 'Surface temperature, vegetation and water stagnation.', demo: 'Saved ward files are used on the map. Vegetation is from 2023. The heat file has no date.',
+    m: { Origin: 'ECOSTRESS for surface temperature and Sentinel-2 for vegetation.', Purpose: 'High heat with few plants points to stress, and standing water points to breeding sites.', 'Update frequency': 'Planned: after each satellite pass, every few days.', Processing: 'Image, clip to ward, scale to 0 to 100, score' },
     h: ['Ward', 'Surface °C', 'NDVI', 'Standing water'], r: [['Ward 07', '45.0', '0.17', 'Low'], ['Ward 03', '44.8', '0.17', 'Low'], ['Ward 12', '44.6', '0.21', 'High']] },
   { id: 'community', t: 'Community reports', w: 14, d: 'Blocked drains, garbage and symptom checks.', demo: 'Reports from the portal and a Telegram bot appear on the map.',
-    m: { From: 'The community portal and the Telegram bot.', Why: 'A resident can point to the exact drain. Many reports in one ward make a pattern.', 'How often': 'On every submission.', Path: 'Report, place in a ward, grade severity, score' },
+    m: { Origin: 'The community portal and the Telegram bot.', Purpose: 'A resident can point to the exact drain. Many reports in one ward make a pattern.', 'Update frequency': 'On every submission.', Processing: 'Report, place in a ward, grade severity, score' },
     h: ['Type', 'Issue', 'Area', 'Status'], r: [['Sanitation', 'Standing water', 'North', 'Pending'], ['Sanitation', 'Open drain', 'South', 'Seen'], ['Symptom', 'Fever, chills', 'West', 'Under review']] },
   { id: 'govt', t: 'Government programmes', w: 6, d: 'Vaccine coverage and insurance claims.', demo: 'Not connected. Nothing in the demo uses it yet.',
-    m: { From: 'Planned: immunisation registry, ABDM health records and PMJAY claims.', Why: 'Low vaccine coverage raises a ward’s starting risk.', 'How often': 'Planned: daily.', Path: 'Registry, total per ward, find gaps, score' },
+    m: { Origin: 'Planned: immunisation registry, ABDM health records and PMJAY claims.', Purpose: 'Low vaccine coverage raises a ward’s starting risk.', 'Update frequency': 'Planned: daily.', Processing: 'Registry, total per ward, find gaps, score' },
     h: ['Area', 'BCG', 'DPT', 'Measles'], r: [['North', '94%', '91%', '88%'], ['South', '89%', '85%', '76%'], ['West', '98%', '95%', '92%']] },
   { id: 'weather', t: 'Weather', w: 3, d: 'Rain, humidity, air quality and flood risk.', demo: 'Not connected. Nothing in the demo uses it yet.',
-    m: { From: 'Planned: IMD weather, OpenAQ air quality and CWC flood monitoring.', Why: 'Rain, humidity and heat together suit mosquitoes. Dirty air raises respiratory illness.', 'How often': 'Planned: hourly for weather, daily for air.', Path: 'Forecast, estimate per ward, adjust for season, score' },
+    m: { Origin: 'Planned: IMD weather, OpenAQ air quality and CWC flood monitoring.', Purpose: 'Rain, humidity and heat together suit mosquitoes. Poor air quality raises respiratory illness.', 'Update frequency': 'Planned: hourly for weather, daily for air.', Processing: 'Forecast, estimate per ward, adjust for season, score' },
     h: ['Area', 'Temp', 'Humidity', 'PM2.5', 'Flood'], r: [['North', '36°C', '85%', '142', 'Low'], ['South', '35°C', '88%', '85', 'Moderate'], ['West', '36°C', '82%', '45', 'Low']] },
 ];
-const OUT = [['Ward score', 'One number from 0 to 100 for every ward.'], ['Outbreak alerts', 'A flag for the city and nearby hospitals at 65 or more.'], ['Policy briefs', 'A printable page for one ward.'], ['Forecasts', 'Chance of an outbreak in the next 7 or 14 days.'], ['Resident notices', 'Plain advice for people in the ward.']];
+const OUT = [['Health Risk Index', 'One value from 0 to 100 for every ward.'], ['Response flag', 'Marks a ward when its index reaches 65.'], ['Ward briefs', 'A printable brief for one ward.'], ['Outbreak forecast', 'Likelihood of an outbreak in the next 7 or 14 days.'], ['Public advisories', 'Health guidance for residents of a ward.']];
 
-const Grid = styled.div`display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: ${C.ink}; color: ${C.cream}; @media (max-width: 1024px) { grid-template-columns: minmax(0, 1fr); }`;
-const List = styled.div`display: flex; flex-direction: column; border-right: 1px solid ${C.inkLine};
-  button { flex: 1; min-height: 84px; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; align-items: center; text-align: left; padding: 12px 28px; background: none; border: 0; border-bottom: 1px solid ${C.inkLine}; color: ${C.cream}; cursor: pointer; transition: background 160ms, color 160ms; } button:hover { background: ${C.ink3}; } b { font-size: 40px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; } strong { display: block; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; } span span { font-size: 15px; line-height: 1.35; color: ${C.greyInk}; } button[aria-pressed="true"] { background: ${C.orange}; color: ${C.ink}; } button[aria-pressed="true"] span span { color: ${C.ink}; }
-  @media (max-width: 640px) { button { padding: 12px 16px; grid-template-columns: 72px minmax(0, 1fr); min-height: 72px; } b { font-size: 32px; } }`;
-const Panel = styled.div`padding: 36px 32px 44px; min-width: 0; scroll-margin-top: 0; h2 { font-size: clamp(34px, 4.6vw, 68px); font-weight: 900; letter-spacing: -0.055em; line-height: .95; margin: 0; } .demo { font-size: 18px; line-height: 1.45; font-weight: 600; margin: 16px 0 28px; max-width: 46ch; } dl { margin: 20px 0 0; } dl div { border-top: 1px solid ${C.inkLine}; padding: 14px 0; } dt { font-size: 14px; font-weight: 700; color: ${C.greyInk}; } dd { margin: 4px 0 0; font-size: 16px; line-height: 1.5; max-width: 58ch; } @media (max-width: 640px) { padding: 28px 16px 36px; }`;
+const Head = styled.div`display: flex; align-items: center; gap: 16px; margin: 20px 0 18px; .i { width: 56px; height: 56px; flex: none; border-radius: 17px; display: grid; place-items: center; background: ${T.btn}; color: #fff; } h3 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; } p { font-size: 14px; color: ${T.grey}; margin-top: 2px; } > :last-child { margin-left: auto; } @media (max-width: 640px) { flex-wrap: wrap; > div:nth-child(2) { flex: 1; min-width: 0; } > :last-child { margin-left: 72px; margin-top: -10px; } }`;
+const Two = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; animation: cueRise 380ms cubic-bezier(.2,.8,.2,1) backwards; @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); }`;
+const Defs = styled.dl`display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 11px 16px; font-size: 14px; line-height: 1.5; align-content: start; dt { color: ${T.grey}; } @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); gap: 2px; dd { margin-bottom: 10px; } }`;
+const Flow = styled.ol`list-style: none; display: flex; flex-wrap: wrap; gap: 8px; li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; } li span { padding: 8px 13px; border-radius: 11px; background: ${T.fill}; } li + li::before { content: ''; width: 7px; height: 7px; border: solid ${T.grey}; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }`;
+const OUT_ICON = [TbActivityHeartbeat, TbFlag, TbFileText, TbTrendingUp, TbSpeakerphone];
+const STATUS = { asha: 'Not connected', hms: 'Not connected', nasa: 'In use, saved files', community: 'In use', govt: 'Planned', weather: 'Planned' };
 
 export default function DataSources() {
-  const [id, setId] = useState('asha'); const [tab, setTab] = useState('sample');
-  const s = SOURCES.find((x) => x.id === id);
-  const pick = (next) => { setId(next); if (window.innerWidth <= 1024) requestAnimationFrame(() => document.getElementById('source').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); };
+  const [id, setId] = useState('asha'); const s = SOURCES.find((x) => x.id === id); const Icon = SOURCE_ICON[id];
+  const { Processing, ...facts } = s.m; const steps = Processing.split(', ').map((x) => x.replace(/^./, (c) => c.toUpperCase()));
   return (
     <>
-      <PageHead><h1>Six sources feed the score</h1><p>The percentage is each source&apos;s proposed share. Pick one to see what it adds and how much of it works today.</p></PageHead>
-      <Grid>
-        <List role="group" aria-label="Sources">{SOURCES.map((x) => <button key={x.id} type="button" aria-pressed={id === x.id} onClick={() => pick(x.id)}><b>{x.w}%</b><span><strong>{x.t}</strong><span>{x.d}</span></span></button>)}</List>
-        <Panel id="source">
-          <h2>{s.t}</h2><p className="demo">{s.demo}</p>
-          <Tabs $ink role="group" aria-label="View"><button type="button" aria-pressed={tab === 'sample'} onClick={() => setTab('sample')}>Sample rows</button><button type="button" aria-pressed={tab === 'method'} onClick={() => setTab('method')}>Method</button></Tabs>
-          {tab === 'sample' ? (
-            <>
-              <TableWrap $ink style={{ marginTop: 20 }} tabIndex={0} role="region" aria-label={`Sample rows for ${s.t}`}><table><thead><tr>{s.h.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{s.r.map((r) => <tr key={r.join()}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table></TableWrap>
-              <div style={{ marginTop: 20 }}>{s.id === 'nasa' ? <Micro $ink>From the saved ward files</Micro> : <IllustrativeTag ink>Illustrative rows</IllustrativeTag>}</div>
-            </>
-          ) : <dl>{Object.entries(s.m).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-        </Panel>
-      </Grid>
-      <Section>
-        <h2 style={{ marginBottom: 32 }}>What comes out</h2>
-        <Rows>{OUT.map(([a, b]) => <li key={a} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '4px 32px' }}><b style={{ fontSize: 22, fontWeight: 900, letterSpacing: '-0.035em' }}>{a}</b><p>{b}</p></li>)}</Rows>
-      </Section>
+      <PageHead><h1>Data sources</h1><p>The six inputs proposed for the Health Risk Index, their connection status and sample records.</p></PageHead>
+      <Section><Panel id="source"><header><h2>Proposed inputs, by weight</h2><span style={{ fontSize: 14, color: T.grey }}>Select an input. Striped inputs are not connected yet.</span></header><div className="in">
+        <Composition items={SOURCES.map((x) => ({ id: x.id, name: x.t, w: x.w, live: STATUS[x.id].startsWith('In use') }))} value={id} onChange={setId} label="Data sources by proposed weight" />
+        <div aria-live="polite"><Head><div className="i"><Icon size={30} aria-hidden="true" /></div><div><h3>{s.t}</h3><p>{s.d}</p></div><IllustrativeTag>{STATUS[s.id]}</IllustrativeTag></Head></div>
+        <Two key={id}>
+          <Defs><dt>Status today</dt><dd>{s.demo}</dd>{Object.entries(facts).map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</Defs>
+          <div style={{ minWidth: 0 }}><h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Sample records ({s.id === 'nasa' ? 'from the saved ward files' : 'illustrative'})</h3>
+            <TableWrap tabIndex={0} role="region" aria-label={`Sample records for ${s.t}`}><table><thead><tr>{s.h.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{s.r.map((r) => <tr key={r.join()}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table></TableWrap></div>
+          <div style={{ gridColumn: '1 / -1' }}><h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Processing steps</h3><Flow>{steps.map((x) => <li key={x}><span>{x}</span></li>)}</Flow></div>
+        </Two>
+      </div></Panel></Section>
+      <Section><h2 style={{ marginBottom: 12 }}>What the inputs produce</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>{OUT.map(([a, b], i) => { const I = OUT_ICON[i]; return <Panel key={a} style={{ padding: 18 }}><I size={26} color={T.action} aria-hidden="true" /><h3 style={{ fontSize: 16, margin: '10px 0 3px' }}>{a}</h3><p style={{ fontSize: 14, lineHeight: 1.45, color: T.grey }}>{b}</p></Panel>; })}</div></Section>
     </>
   );
 }
