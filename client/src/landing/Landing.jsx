@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowDown, FiArrowRight, FiArrowUpRight } from 'react-icons/fi';
+import { TbBuildingBank, TbNews, TbRadio, TbSchool, TbTrophyFilled } from 'react-icons/tb';
 import { LogoWithTagline } from '../cue/Logo';
 import { C } from '../cue/tokens';
 import { useReduced } from '../cue/motion';
 import { loadGeo } from '../cue/map/wardModel';
 import { PATHS, REPLAY_DAYS, THRESHOLD, at } from '../cue/replay';
 import CityStage from './CityStage';
-import { N, clamp, mix, ramp, rgb, smooth, span, track } from './cityEngine';
+import { createSkyline } from './skyline';
+import { enterPortal } from './PortalGate';
+import { N, clamp, inside, mix, ramp, rgb, smooth, span, track } from './cityEngine';
 import { BANDS, BY_ID, PART_MAX, RANKED, SIGNALS, STAR, WARDS, bandOf } from './data';
 import { Flow, Fork, LagChart } from './charts';
 import { jumpTo, scroller, useScrub } from './scrub';
@@ -30,35 +33,60 @@ const place = (w, h, size = 1) => (w > 900 ? { cx: w * 0.71, cy: h * 0.54, s: Ma
 const Say = ({ on, className = '', children }) => <div className={`say ${className} ${on ? 'on' : ''}`} aria-hidden={!on}>{children}</div>;
 
 /* 1. The problem, and the first half of the insight */
-const OPEN = [0, 0.2, 0.42, 0.63];
+const OPEN = [0, 0.15, 0.42, 0.63];
+const BACKED = [
+  [TbSchool, 'NIT Surathkal', 'Invested in CUE'],
+  [TbBuildingBank, 'Mayor and Municipal Commissioner', 'Acknowledged CUE in Solapur'],
+  [TbNews, 'Solapur’s leading newspaper', 'Featured CUE in print'],
+  [TbRadio, 'All India Radio', 'Put CUE on air'],
+];
 function Opening({ geo, reduced, next }) {
   const { ref, prog, step } = useScrub(OPEN, { reduced, rests: [0, 0.38, 0.6, 0.98] });
   const people = useRef(null); const unseen = useRef(null); const seen = useRef(null);
-  const frame = useCallback(({ p, t, w, h, city }) => {
+  const sky = useRef(null); const skyCv = useRef(null); const glowCv = useRef(null); const tip = useRef(null); const born = useRef(0);
+  const mouse = useRef({ x: 0, y: 0, on: 0, k: 0, px: 0, py: 0 });
+  useEffect(() => () => { if (sky.current) sky.current.destroy(); sky.current = null; }, []);
+  const onMove = (e) => { if (e.pointerType === 'touch' || reduced) return; const r = e.currentTarget.getBoundingClientRect(); Object.assign(mouse.current, { x: e.clientX - r.left, y: e.clientY - r.top, on: 1 }); };
+  const onLeave = () => { mouse.current.on = 0; };
+  const frame = useCallback(({ p, t, dt, w, h, city }) => {
+    if (sky.current === null && skyCv.current) sky.current = createSkyline(skyCv.current, glowCv.current, city, { star: STAR, score: (id) => BY_ID[id].hri, color: (id) => riskOf(BY_ID[id].hri), onLost: () => { sky.current = false; skyCv.current.style.visibility = glowCv.current.style.visibility = 'hidden'; } }) || false;
+    const live = sky.current; if (!born.current && t) born.current = t; const m = mouse.current; const ease = 1 - Math.exp(-dt / 220);
+    m.k += (m.on - m.k) * ease; m.px += ((m.on ? m.x / w - 0.5 : 0) - m.px) * ease; m.py += ((m.on ? m.y / h - 0.5 : 0) - m.py) * ease;
     if (!people.current) people.current = city.scatter(STAR, 90, 0.5);
-    const wide = w > 900; const hero = 1 - span(p, 0.12, 0.27); const flat = place(w, h, 1); const scanA = span(p, 0.6, 0.68); const x = -1.25 + 2.5 * clamp((p - 0.66) / 0.22);
+    const wide = w > 900; const hero = 1 - span(p, 0.12, 0.27); const flat = place(w, h, 1); const big = wide ? { cx: w * 0.695, cy: h * 0.62, s: Math.min(w * 0.335, h * 0.6) } : { cx: w * 0.5, cy: h * 0.395, s: Math.min(w * 0.4, h * 0.158) }; const scanA = span(p, 0.6, 0.68); const x = -1.25 + 2.5 * clamp((p - 0.66) / 0.22);
     const spread = clamp((p - 0.23) / 0.33) * 90; const known = clamp((p - 0.36) / 0.2) ** 1.7 * 84; const gone = 1 - span(p, 0.6, 0.66); let a = 0; let b = 0;
     const dots = p > 0.2 && gone > 0 ? people.current.map((q, i) => { const on = smooth(spread - i); const s = smooth(known - i); if (on > 0.5) { if (s > 0.5) b += 1; else a += 1; } return { x: q.x, y: q.y, a: on * gone, seen: s }; }) : null;
     if (unseen.current && dots) { unseen.current.textContent = a; seen.current.textContent = b; }
     const lit = (q) => smooth((x - city.byId[q.id].mid[0]) / 0.3 + 0.5) * scanA;
+    const cam = { cx: flat.cx + (big.cx - flat.cx) * hero, cy: flat.cy + (big.cy - flat.cy) * hero, s: flat.s + (big.s - flat.s) * hero, rot: hero * (-32 + Math.sin(t / 11000) * 9 + m.px * 16), tilt: hero * (60 - m.py * 9) };
+    if (live) {
+      // Where the cursor touches the city, part-way up the blocks.
+      const R = (cam.rot * Math.PI) / 180; const T = (cam.tilt * Math.PI) / 180; const u = (m.x - cam.cx) / cam.s; const v = ((m.y - cam.cy) / cam.s + 0.08 * Math.sin(T)) / Math.cos(T);
+      const at0 = [u * Math.cos(R) + v * Math.sin(R), -u * Math.sin(R) + v * Math.cos(R)]; const over = m.on && hero > 0.9 ? city.wards.find((q) => inside(at0[0], at0[1], q.ring)) : null;
+      live.draw({ cam, w, h, t, boot: t ? (t - born.current) / 1000 : 9, hero, point: [at0[0], at0[1], m.k * hero] });
+      const el = tip.current; if (el) { el.style.opacity = over ? 1 : 0; if (over) { const q = BY_ID[over.id]; el.textContent = `${q.no}${q.place ? `, ${q.place}` : ''}: HRI ${q.hri}`; el.style.transform = `translate(${Math.min(m.x + 18, w - 260)}px, ${m.y - 44}px)`; } }
+    }
     return {
-      cx: flat.cx + (wide ? w * 0.01 : 0) * hero, cy: flat.cy + hero * (wide ? h * 0.025 : h * 0.03), s: flat.s * (1 + hero * (wide ? 0.16 : 0.1)),
-      rot: hero * (-32 + Math.sin(t / 11000) * 7), tilt: hero * 57 + (1 - hero) * 0, grid: 0.6 + 0.4 * hero,
-      height: (q) => BY_ID[q.id].hri * TALL * hero,
-      color: (q) => { const base = mix(DARK, riskOf(BY_ID[q.id].hri), hero); return mix(base, heatRgb(BY_ID[q.id]), lit(q)); },
+      ...cam, grid: 0.6 + 0.4 * hero,
+      height: (q) => (live ? 0 : BY_ID[q.id].hri * TALL * hero),
+      color: (q) => { const base = live ? mix(DARK, GROUND, hero) : mix(DARK, riskOf(BY_ID[q.id].hri), hero); return mix(base, heatRgb(BY_ID[q.id]), lit(q)); },
       people: dots, dot: wide ? 3.6 : 2.6, scan: { x, a: scanA * (x < 1.24 ? 0.9 : 0) },
       label: (q) => { const l = lit(q); if (l < 0.5) return null; return { t: BY_ID[q.id].lst.toFixed(1), a: (l - 0.5) * 2, col: onColor(heatRgb(BY_ID[q.id])) }; },
     };
   }, []);
   return (
     <section ref={ref} className="scene ink" data-nav="problem" style={{ height: '620vh' }}>
-      <div className="pin">
+      <div className="pin" onPointerMove={onMove} onPointerLeave={onLeave}>
         <CityStage features={geo} prog={prog} frame={frame} reduced={reduced} label="Three-dimensional map of Solapur's 16 wards. Taller, redder wards have a higher illustrative Health Risk Index." />
+        <canvas ref={glowCv} className="sky glow" aria-hidden="true" />
+        <canvas ref={skyCv} className="sky" aria-hidden="true" />
+        <Say on={step === 0} className="title"><h1>A city shows symptoms before its people do.</h1></Say>
         <Say on={step === 0} className="hero">
-          <h1>A city shows symptoms before its people do.</h1>
           <p className="lede">CUE reads environmental stress in every ward and turns it into one Health Risk Index, so a municipal corporation can act before an outbreak does.</p>
           <div className="acts"><Link className="btn" to="/digital-twin">Open the ward map <FiArrowRight aria-hidden="true" /></Link><button type="button" className="btn quiet down" onClick={next}>See how HRI works <FiArrowDown aria-hidden="true" /></button></div>
+          <ul className="backed" aria-label="Recognition for CUE"><li className="award"><strong>2<i>×</i></strong><div><b>National Awards</b><span aria-hidden="true"><TbTrophyFilled /><TbTrophyFilled /></span></div></li>{BACKED.map(([Icon, who, did]) => <li key={who}><Icon aria-hidden="true" /><div><b>{who}</b><span>{did}</span></div></li>)}</ul>
         </Say>
+        <div className="tip" ref={tip} aria-hidden="true" />
         {step === 0 && <span className="tag corner">Solapur, 16 wards<span data-fine>. Illustrative scores</span></span>}
         <Say on={step === 1}>
           <h2>Hospitals see an outbreak last.</h2>
@@ -287,7 +315,7 @@ const Governance = () => (
 const Close = () => (
   <section className="ink" id="portals" data-nav="portals">
     <div className="wrap" style={{ paddingBottom: 56 }}><h2 style={{ maxWidth: '16ch' }}>Four ways into the same picture.</h2></div>
-    <div className="doors">{DOORS.map(([to, t, d]) => <Link key={to} to={to}><b>{t}</b><span className="soft">{d}</span><FiArrowUpRight size={26} aria-hidden="true" /></Link>)}</div>
+    <div className="doors">{DOORS.map(([to, t, d]) => <Link key={to} to={to} onClick={(e) => enterPortal(e, to)}><b>{t}</b><span className="soft">{d}</span><FiArrowUpRight size={26} aria-hidden="true" /></Link>)}</div>
     <footer><LogoWithTagline height={40} color="#fff" size={14} /><nav aria-label="Footer"><Link to="/dashboard">How it works</Link><Link to="/data-sources">Data sources</Link><Link to="/scientific-validation">Scientific basis</Link><Link to="/problem-statement">Problem statement</Link></nav><p className="note" data-fine>CUE by ARVA is a prototype. Scores and scenarios are illustrative. Surface temperature and vegetation are satellite measurements. It is not connected to live city data and is not in use by any city.</p></footer>
   </section>
 );

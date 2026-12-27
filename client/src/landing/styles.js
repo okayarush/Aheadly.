@@ -8,7 +8,7 @@ export const Face = createGlobalStyle`
 const out = 'cubic-bezier(.16,1,.3,1)';
 
 export const Page = styled.div`
-  --night: ${N.night}; --rule: rgba(147,166,184,.26); --mute: #A6B6C5; --pad: clamp(20px, 4.4vw, 72px);
+  --night: ${N.night}; --rule: rgba(147,166,184,.26); --mute: #A6B6C5; --pad: clamp(20px, 4.4vw, 72px); --award: clamp(236px, 20vw, 390px); --gold: #F6BC3F;
   font-family: 'Archivo', 'Inter', -apple-system, sans-serif; font-size: 17px; font-weight: 400; line-height: 1.5; color: ${C.ink}; background: #fff; font-variant-numeric: tabular-nums;
   && h1, && h2 { font-family: inherit; font-weight: 560; font-stretch: 112%; letter-spacing: -.032em; line-height: 1.02; margin: 0; text-wrap: balance; }
   && h1 { font-size: clamp(40px, 5.9vw, 96px); } && h2 { font-size: clamp(34px, 4.3vw, 72px); }
@@ -40,9 +40,25 @@ export const Page = styled.div`
   .city { position: absolute; inset: 0; } .city canvas { display: block; }
   .say { position: absolute; left: var(--pad); top: 64px; bottom: 0; width: min(37vw, 640px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; visibility: hidden; opacity: 0; filter: blur(8px); transform: translateY(18px); pointer-events: none; transition: opacity 240ms, filter 240ms, transform 240ms, visibility 0s 240ms; }
   .say.on { visibility: visible; opacity: 1; filter: none; transform: none; pointer-events: auto; transition: opacity 620ms 140ms, filter 620ms 140ms, transform 900ms 140ms ${out}, visibility 0s; }
-  .say.hero { width: min(54vw, 920px); justify-content: flex-end; padding-bottom: clamp(40px, 9vh, 96px); } .say.hero h1 { max-width: 9.4ch; } .say.hero .lede { max-width: 40ch; }
+  /* opening: the living skyline, its glow behind it, copy in front */
+  .sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .sky.glow { filter: blur(26px) saturate(1.3); opacity: .75; }
+  .say.title { right: var(--pad); width: auto; justify-content: flex-start; padding-top: clamp(20px, 4.4vh, 48px); } && .say.title h1 { font-size: min(6.1vw, 12vh, 130px); line-height: .95; letter-spacing: -.04em; font-weight: 600; max-width: 8.6em; }
+  .say.hero { right: var(--pad); width: auto; justify-content: flex-end; } .say.hero .lede { max-width: 34ch; color: #C6D2DD; }
+  .backed { list-style: none; margin: clamp(22px, 4vh, 40px) calc(-1 * var(--pad)) 0; padding: 0 0 0 var(--pad); align-self: stretch; display: grid; grid-template-columns: 1fr 1.36fr 1.2fr 1fr var(--award); background: #fff; color: ${N.night}; animation: slab 900ms 1100ms ${out} backwards; }
+  .backed li { display: flex; align-items: center; gap: 14px; min-height: 124px; padding: 16px 12px 16px 20px; border-left: 1px solid ${C.line}; animation: land 700ms ${out} backwards; } .backed li:nth-child(2) { border-left: 0; padding-left: 0; }
+  .backed li:nth-child(2) { animation-delay: 1500ms; } .backed li:nth-child(3) { animation-delay: 1620ms; } .backed li:nth-child(4) { animation-delay: 1740ms; } .backed li:nth-child(5) { animation-delay: 1860ms; }
+  .backed svg { flex: none; width: clamp(30px, 2.7vw, 48px); height: auto; stroke-width: 1.5; color: ${C.action}; }
+  .backed b { display: block; font-size: clamp(18px, 1.45vw, 28px); font-weight: 680; font-stretch: 110%; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; } .backed span { display: block; margin-top: 7px; font-size: clamp(15px, 1.1vw, 18px); font-weight: 600; line-height: 1.25; color: ${C.action}; }
+  /* the awards: one gold tower standing out of the band */
+  .backed li.award { order: 9; position: relative; overflow: hidden; align-self: end; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; height: clamp(216px, 31vh, 340px); margin-top: -100vh; padding: clamp(16px, 1.5vw, 26px) clamp(20px, 1.7vw, 32px); border: 0; background: var(--gold); color: ${N.night}; animation: tower 1200ms 2150ms ${out} backwards; }
+  .award strong { font-size: clamp(116px, 11.2vw, 210px); font-weight: 720; font-stretch: 112%; letter-spacing: -.05em; line-height: .76; padding-top: .04em; } .award strong i { font-style: normal; font-size: .72em; margin-left: .04em; }
+  .award > div { width: 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; } .backed .award b { font-size: clamp(25px, 2.2vw, 42px); font-weight: 720; line-height: 1; } .backed .award span { display: flex; gap: 2px; margin: 0; } .backed .award svg { width: clamp(26px, 2.1vw, 38px); color: ${N.night}; }
+  .award::after { content: ''; position: absolute; inset: -20% auto -20% 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); transform: translateX(-160%) skewX(-18deg); animation: sheen 6s 3s ease-in-out infinite; pointer-events: none; }
+  @keyframes tower { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } } @keyframes sheen { 0% { transform: translateX(-160%) skewX(-18deg); } 24%, 100% { transform: translateX(330%) skewX(-18deg); } }
+  @media (max-width: 1240px) and (min-width: 901px) { .backed li:not(.award) svg { display: none; } }
+  @keyframes slab { from { transform: translateY(100%); } } @keyframes land { from { opacity: 0; transform: translateY(16px); } }
   .say.low { justify-content: flex-end; padding-bottom: clamp(40px, 9vh, 96px); }
-  .corner { position: absolute; right: var(--pad); bottom: 30px; }
+  .corner { position: absolute; right: calc(var(--award) + 24px); background: var(--night); bottom: 148px; }
 
   .tally { display: grid; grid-template-columns: auto auto; gap: 6px 18px; margin-top: 32px; font-size: 16px; } .tally b { font-weight: 500; font-size: 40px; line-height: 1; letter-spacing: -.03em; min-width: 2ch; } .tally span { align-self: end; padding-bottom: 3px; color: var(--mute); }
   .tally i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 9px; box-shadow: inset 0 0 0 1.4px #B9C7D4; } .tally i.seen { background: #D9483B; box-shadow: none; }
@@ -89,7 +105,10 @@ export const Page = styled.div`
 
   @media (max-width: 900px) {
     font-size: 16px;
-    .say, .say.hero, .say.low { left: 0; right: 0; width: auto; top: 50%; bottom: 0; padding: 0 20px 28px; justify-content: flex-start; } .say.hero { top: auto; justify-content: flex-end; } .lede { margin-top: 14px; } .acts { margin-top: 20px; }
+    .say, .say.hero, .say.low { left: 0; right: 0; width: auto; top: 50%; bottom: 0; padding: 0 20px 28px; justify-content: flex-start; } .say.hero { top: auto; justify-content: flex-end; padding-bottom: 0; }
+    .say.title { top: 64px; bottom: auto; padding: 18px 20px 0; } && .say.title h1 { font-size: clamp(36px, 11vw, 72px); line-height: 1; max-width: none; } .say.hero .acts { flex-wrap: nowrap; width: 100%; } && .say.hero .btn { flex: 1; padding: 0 6px; font-size: 14px; white-space: nowrap; } .say.hero .btn svg { display: none; }
+    .backed { grid-template-columns: 1fr 1fr; margin: 18px -20px 0; padding: 0; } .backed li, .backed li:nth-child(2) { min-height: 0; padding: 11px 12px 11px 20px; gap: 10px; } .backed li:nth-child(even) { border-left: 0; } .backed li:nth-child(n + 4) { border-top: 1px solid ${C.line}; } .backed li:not(.award) svg { display: none; } .backed b { font-size: 17px; } .backed span { font-size: 14px; margin-top: 3px; } .say.hero .lede { font-size: 16px; line-height: 1.4; }
+    .backed li.award { order: 0; grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; height: 76px; margin: 0; padding: 0 20px; gap: 16px; } .award strong { font-size: 68px; } .award > div { align-items: center; } .backed .award b { font-size: 23px; } .backed .award svg { width: 28px; } .lede { margin-top: 14px; } .acts { margin-top: 20px; }
     .tally { margin-top: 18px; } .tally b { font-size: 30px; } .scale { margin-top: 18px; } .corner { display: none; }
     .sig { margin-top: 14px; } .sig li { padding: 7px 0; } .sig .r { font-size: 16px; } .sig .r span:last-child { font-size: 17px; } .sig .d p { font-size: 15px; } .num { font-size: 104px; } .bar { margin-top: 44px; } .bar span { font-size: 11px; } .bar b { font-size: 14px; } .bands { margin-top: 16px; } .bands li { padding: 8px 0; }
     .split, .proof, .exgrid { grid-template-columns: minmax(0, 1fr); } .steps { grid-template-columns: 1fr 1fr; } .lag .chart { top: 40vh; bottom: 12vh; }
@@ -99,6 +118,6 @@ export const Page = styled.div`
     .doors a { grid-template-columns: 1fr 28px; } .doors span { grid-column: 1; } .doors svg { grid-row: 1; grid-column: 2; }
   }
   @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } .acts .btn { width: 100%; } }
-  @media (max-height: 700px) and (min-width: 901px) { .num { font-size: 130px; } .sig li { padding: 8px 0; } .ev { height: 130px; } .fork { height: 150px; } .day { font-size: 96px; } }
-  @media (prefers-reduced-motion: reduce) { .say, .say.on, .ev > div, .ev > div.on { transition: none; transform: none; filter: none; } }
+  @media (max-height: 700px) and (min-width: 901px) { .say.hero .lede { max-width: 42ch; } .backed li { min-height: 100px; } .num { font-size: 130px; } .sig li { padding: 8px 0; } .ev { height: 130px; } .fork { height: 150px; } .day { font-size: 96px; } }
+  @media (prefers-reduced-motion: reduce) { .backed, .backed li, .backed li.award { animation: none; } .award::after { display: none; } .say, .say.on, .ev > div, .ev > div.on { transition: none; transform: none; filter: none; } }
 `;

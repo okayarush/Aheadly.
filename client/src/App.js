@@ -21,6 +21,7 @@ import DataSources from './pages/DataSources';
 import ProblemStatement from './pages/ProblemStatement';
 import GlobalStyles from './styles/GlobalStyles';
 import Landing from './landing/Landing';
+import PortalGate from './landing/PortalGate';
 import ComingSoon from './pages/ComingSoon';
 import HospitalApp from './pages/HospitalApp';
 import CommunitySanitation from './pages/CommunitySanitation';
@@ -154,6 +155,7 @@ function AppLayout() {
       <CommandPalette />
       {!isFullscreen && <AskCue />}
     </AppContainer>
+    <PortalGate />
     </div>
   );
 }
